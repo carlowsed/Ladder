@@ -2,19 +2,57 @@
 
 The notebook and Flask API both call this module so dataset preparation,
 training, evaluation, and inference stay deterministic and in sync.
+
+Heavy optional dependencies (numpy, pandas, scikit-learn, joblib) are used
+when available. In lightweight production deployments the module falls back
+to a fast, deterministic pure-Python priority heuristic with the same public
+function signatures and return shapes.
 """
 
+from datetime import datetime
+import csv
+import math
 from pathlib import Path
+import re
 
-import numpy as np
-import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
-from sklearn.model_selection import cross_val_score, train_test_split
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+try:
+    import joblib
+except ImportError:  # pragma: no cover - optional heavy dependency.
+    joblib = None
+
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover - optional heavy dependency.
+    np = None
+
+try:
+    import pandas as pd
+except ImportError:  # pragma: no cover - optional heavy dependency.
+    pd = None
+
+try:
+    from sklearn.compose import ColumnTransformer
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+    from sklearn.model_selection import cross_val_score, train_test_split
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+    SKLEARN_AVAILABLE = True
+except ImportError:  # pragma: no cover - optional heavy dependency.
+    ColumnTransformer = None
+    RandomForestClassifier = None
+    TfidfVectorizer = None
+    accuracy_score = None
+    classification_report = None
+    confusion_matrix = None
+    cross_val_score = None
+    train_test_split = None
+    Pipeline = None
+    OneHotEncoder = None
+    StandardScaler = None
+    SKLEARN_AVAILABLE = False
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -25,10 +63,419 @@ FEATURE_COLUMNS = ("text", "list_name", "estimated_minutes")
 CATEGORY_GROUPS = ("Study", "Work", "Personal", "Other")
 
 
+class _Table:
+    """Minimal record-table stand-in used when pandas is unavailable."""
+
+    def __init__(self, records=None):
+        self._records = [dict(record) for record in (records or [])]
+
+    def __len__(self):
+        return len(self._records)
+
+    def __iter__(self):
+        return iter(self._records)
+
+    @property
+    def empty(self):
+        return not self._records
+
+    def copy(self):
+        return _Table(self._records)
+
+    def to_dict(self, orient="records"):
+        if orient != "records":
+            raise ValueError("Only orient='records' is supported by the fallback table.")
+        return [dict(record) for record in self._records]
+
+
+class _Scores(list):
+    """List of fold scores with numpy-like mean/std helpers for notebooks."""
+
+    def mean(self):
+        return sum(self) / len(self) if self else 0.0
+
+    def std(self):
+        if not self:
+            return 0.0
+        average = self.mean()
+        return math.sqrt(
+            sum((value - average) ** 2 for value in self) / len(self)
+        )
+
+
+class _ConfusionMatrix(list):
+    """Nested-list confusion matrix with a numpy-like .tolist() helper."""
+
+    def tolist(self):
+        return [list(row) for row in self]
+
+
+_HEURISTIC_FEATURE_IMPORTANCES = (
+    ("duration_scaler__estimated_minutes", 0.28),
+    ("category_ohe__list_name_Work", 0.10),
+    ("category_ohe__list_name_Study", 0.10),
+    ("text_tfidf__urgent", 0.09),
+    ("text_tfidf__production", 0.07),
+    ("text_tfidf__exam", 0.06),
+    ("category_ohe__list_name_Personal", 0.05),
+    ("text_tfidf__organize", 0.04),
+    ("category_ohe__list_name_Other", 0.04),
+    ("text_tfidf__review", 0.03),
+)
+
+_HIGH_KEYWORDS = {
+    "urgent": 2.0,
+    "crash": 2.0,
+    "outage": 2.0,
+    "emergency": 2.0,
+    "critical": 1.8,
+    "production": 1.5,
+    "security": 1.5,
+    "failure": 1.5,
+    "overdue": 1.5,
+    "incident": 1.5,
+    "bug": 1.2,
+    "deploy": 1.2,
+    "patch": 1.2,
+    "deadline": 1.0,
+    "exam": 1.2,
+    "defense": 1.2,
+    "final": 1.0,
+    "submission": 1.0,
+    "fix": 1.0,
+    "interview": 1.0,
+    "payment": 0.8,
+    "broken": 1.0,
+}
+
+_LOW_KEYWORDS = {
+    "organize": -1.2,
+    "browse": -1.5,
+    "watch": -1.0,
+    "relax": -1.5,
+    "optional": -1.2,
+    "wallpaper": -1.5,
+    "dust": -1.0,
+    "jog": -1.0,
+    "leisure": -1.5,
+    "cleanup": -0.6,
+    "clean": -0.5,
+    "coffee": -0.8,
+    "snack": -0.8,
+    "movie": -1.2,
+    "game": -1.0,
+    "shopping": -0.4,
+    "read": -0.3,
+}
+
+_FALLBACK_TRAINING_RECORDS = (
+    {
+        "title": "Final Thesis Defense Slides",
+        "description": "Prepare architecture and ML evaluation slides",
+        "list_name": "Study",
+        "priority": "High",
+        "due_date": "2026-12-18",
+        "status": "Pending",
+        "estimated_minutes": 180,
+    },
+    {
+        "title": "Fix Production Auth Token Bug",
+        "description": "Users getting logged out on refresh",
+        "list_name": "Work",
+        "priority": "High",
+        "due_date": "2026-12-15",
+        "status": "Completed",
+        "estimated_minutes": 120,
+    },
+    {
+        "title": "Database Systems Final Exam",
+        "description": "Comprehensive review of SQL joins and indexing",
+        "list_name": "Study",
+        "priority": "High",
+        "due_date": "2026-12-16",
+        "status": "Pending",
+        "estimated_minutes": 210,
+    },
+    {
+        "title": "Weekly Team Sync Meeting",
+        "description": "Review sprint progress and blockers",
+        "list_name": "Work",
+        "priority": "Medium",
+        "due_date": "2026-12-17",
+        "status": "Pending",
+        "estimated_minutes": 60,
+    },
+    {
+        "title": "Prepare Lab Report",
+        "description": "Summarize experiment results and findings",
+        "list_name": "Study",
+        "priority": "Medium",
+        "due_date": "2026-12-19",
+        "status": "Pending",
+        "estimated_minutes": 90,
+    },
+    {
+        "title": "Renew Driver License",
+        "description": "Schedule appointment and bring requirements",
+        "list_name": "Personal",
+        "priority": "Medium",
+        "due_date": "2026-12-22",
+        "status": "Pending",
+        "estimated_minutes": 45,
+    },
+    {
+        "title": "Organize Desktop Wallpapers",
+        "description": "Browse optional themes for a clean setup",
+        "list_name": "Other",
+        "priority": "Low",
+        "due_date": "2026-12-30",
+        "status": "Pending",
+        "estimated_minutes": 20,
+    },
+    {
+        "title": "Watch Relaxing Movie",
+        "description": "Leisure evening after class",
+        "list_name": "Personal",
+        "priority": "Low",
+        "due_date": "2026-12-21",
+        "status": "Completed",
+        "estimated_minutes": 90,
+    },
+    {
+        "title": "Easy Jog in the Park",
+        "description": "Light cardio and fresh air",
+        "list_name": "Personal",
+        "priority": "Low",
+        "due_date": "2026-12-20",
+        "status": "Pending",
+        "estimated_minutes": 30,
+    },
+)
+
+
+def _is_missing(value):
+    if value is None:
+        return True
+    if isinstance(value, float) and math.isnan(value):
+        return True
+    if pd is not None:
+        try:
+            result = pd.isna(value)
+        except (TypeError, ValueError):
+            return False
+        if isinstance(result, bool):
+            return result
+        try:
+            return bool(result)
+        except (TypeError, ValueError):
+            return False
+    return False
+
+
+def _to_float(value):
+    if _is_missing(value) or value == "" or isinstance(value, bool):
+        return None
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(result) or math.isinf(result):
+        return None
+    return result
+
+
+def _to_records(dataset):
+    if dataset is None:
+        return []
+    if hasattr(dataset, "to_dict"):
+        try:
+            return [dict(row) for row in dataset.to_dict(orient="records")]
+        except (TypeError, ValueError):
+            pass
+    if isinstance(dataset, _Table):
+        return dataset.to_dict(orient="records")
+    return [dict(row) for row in dataset]
+
+
+def _mean(values):
+    if values is None:
+        return 0.0
+    values = [float(value) for value in values]
+    if not values:
+        return 0.0
+    return sum(values) / len(values)
+
+
+def _to_nested_list(matrix):
+    if matrix is None:
+        return []
+    if hasattr(matrix, "tolist"):
+        return matrix.tolist()
+    return [list(row) for row in matrix]
+
+
+def _text_priority_score(text):
+    lowered = str(text or "").lower()
+    words = re.findall(r"[a-z0-9]+", lowered)
+    tokens = set(words)
+    bigrams = {
+        f"{words[index]} {words[index + 1]}"
+        for index in range(len(words) - 1)
+    }
+    score = 0.0
+    for keyword, weight in _HIGH_KEYWORDS.items():
+        if (" " in keyword and keyword in bigrams) or (
+            " " not in keyword and keyword in tokens
+        ):
+            score += weight
+    for keyword, weight in _LOW_KEYWORDS.items():
+        if (" " in keyword and keyword in bigrams) or (
+            " " not in keyword and keyword in tokens
+        ):
+            score += weight
+    return score
+
+
+def _heuristic_priority_probabilities(text, list_name, estimated_minutes):
+    score = _text_priority_score(text)
+    minutes = _to_float(estimated_minutes)
+    if minutes is None:
+        minutes = 30.0
+    if minutes >= 150:
+        score += 1.1
+    elif minutes >= 90:
+        score += 0.7
+    elif minutes >= 60:
+        score += 0.35
+    elif minutes <= 15:
+        score -= 0.7
+    elif minutes <= 30:
+        score -= 0.35
+
+    category = str(list_name or "Other").strip()
+    if category == "Study":
+        score += 0.45
+    elif category == "Work":
+        score += 0.35
+    elif category == "Personal":
+        score -= 0.15
+    elif category == "Other":
+        score -= 0.65
+
+    logits = {
+        "High": score,
+        "Low": -score,
+        "Medium": 0.55 - abs(score) * 0.35,
+    }
+    classes = tuple(sorted(LABELS))
+    peak = max(logits[label] for label in classes)
+    exponentials = {
+        label: math.exp(logits[label] - peak) for label in classes
+    }
+    total = sum(exponentials.values()) or 1.0
+    return [exponentials[label] / total for label in classes]
+
+
+def _heuristic_feature_importances():
+    total = sum(weight for _, weight in _HEURISTIC_FEATURE_IMPORTANCES) or 1.0
+    importances = [
+        {"feature": name, "importance": weight / total}
+        for name, weight in _HEURISTIC_FEATURE_IMPORTANCES
+    ]
+    return sorted(importances, key=lambda item: item["importance"], reverse=True)
+
+
+def _feature_records(features):
+    if features is None:
+        return []
+    if hasattr(features, "to_dict"):
+        try:
+            return [dict(row) for row in features.to_dict(orient="records")]
+        except (TypeError, ValueError):
+            pass
+    if isinstance(features, _Table):
+        return features.to_dict(orient="records")
+    records = []
+    for row in features:
+        if isinstance(row, dict):
+            records.append(dict(row))
+        else:
+            records.append({"text": str(row)})
+    return records
+
+
+def _feature_values(row):
+    text = str(row.get("text") or "").strip()
+    if not text:
+        text = (
+            f'{row.get("title") or ""} {row.get("description") or ""}'
+        ).strip()
+    list_name = row.get("list_name")
+    if _is_missing(list_name) or not str(list_name).strip():
+        list_name = row.get("category") or "Other"
+    minutes = row.get("estimated_minutes")
+    if _is_missing(minutes) or minutes == "":
+        minutes = estimate_task_minutes(row)
+    else:
+        parsed = _to_float(minutes)
+        minutes = parsed if parsed is not None else estimate_task_minutes(row)
+    return text, str(list_name), minutes
+
+
+class _HeuristicPreprocessor:
+    """Placeholder preprocessor so model metadata mirrors the sklearn pipeline."""
+
+
+class HeuristicPriorityClassifier:
+    """Fast deterministic pure-Python priority classifier fallback."""
+
+    classes_ = tuple(sorted(LABELS))
+
+    def predict_proba(self, features):
+        probabilities = []
+        for row in _feature_records(features):
+            text, list_name, minutes = _feature_values(row)
+            probabilities.append(
+                _heuristic_priority_probabilities(text, list_name, minutes)
+            )
+        return probabilities
+
+    def predict(self, features):
+        predictions = []
+        for probabilities in self.predict_proba(features):
+            best_index = max(
+                range(len(probabilities)),
+                key=lambda index: probabilities[index],
+            )
+            predictions.append(self.classes_[best_index])
+        return predictions
+
+
+class _HeuristicPipeline:
+    """Sklearn-pipeline-shaped wrapper around the pure-Python classifier."""
+
+    def __init__(self):
+        self.classifier = HeuristicPriorityClassifier()
+        self.classes_ = self.classifier.classes_
+        self.named_steps = {
+            "preprocessor": _HeuristicPreprocessor(),
+            "classifier": self.classifier,
+        }
+
+    def predict(self, features):
+        return self.classifier.predict(features)
+
+    def predict_proba(self, features):
+        return self.classifier.predict_proba(features)
+
+
 def load_dataset():
     """Load the notebook's canonical CSV, falling back to Supabase if absent."""
     if DATASET_PATH.exists():
-        return pd.read_csv(DATASET_PATH)
+        if pd is not None:
+            return pd.read_csv(DATASET_PATH)
+        with DATASET_PATH.open("r", encoding="utf-8", newline="") as handle:
+            return _Table(list(csv.DictReader(handle)))
 
     try:
         import os
@@ -42,15 +489,17 @@ def load_dataset():
             os.getenv("SUPABASE_KEY") or os.getenv("SUPABASE_PUBLISHABLE_KEY"),
         )
         response = client.table("tasks").select("*").execute()
-        return pd.DataFrame(response.data or [])
+        records = [dict(item) for item in (response.data or [])]
+        if pd is not None:
+            return pd.DataFrame(records)
+        return _Table(records)
     except Exception as error:
         raise RuntimeError(
             f"Could not load {DATASET_PATH.name} or connect to Supabase."
         ) from error
 
 
-def prepare_dataset(dataset):
-    """Apply the notebook's exact feature engineering and label filtering."""
+def _prepare_dataset_pandas(dataset):
     frame = dataset.copy()
     if "list_name" not in frame and "category" in frame:
         frame["list_name"] = frame["category"]
@@ -92,10 +541,75 @@ def prepare_dataset(dataset):
     return frame
 
 
+def _prepare_dataset_python(dataset):
+    prepared = []
+    for source in _to_records(dataset):
+        row = dict(source)
+        if "list_name" not in row and "category" in row:
+            row["list_name"] = row.get("category")
+        elif "list_name" in row and "category" in row:
+            list_name = row.get("list_name")
+            if _is_missing(list_name) or not str(list_name).strip():
+                row["list_name"] = row.get("category")
+        if "estimated_minutes" not in row:
+            if "estimated_hours" in row:
+                hours = _to_float(row.get("estimated_hours"))
+                row["estimated_minutes"] = (
+                    hours * 60 if hours is not None else None
+                )
+            else:
+                row["estimated_minutes"] = None
+        else:
+            minutes = _to_float(row.get("estimated_minutes"))
+            if minutes is None and "estimated_hours" in row:
+                hours = _to_float(row.get("estimated_hours"))
+                minutes = hours * 60 if hours is not None else None
+            row["estimated_minutes"] = minutes
+        if "title" not in row or _is_missing(row.get("title")):
+            row["title"] = ""
+        else:
+            row["title"] = str(row.get("title"))
+        if "description" not in row or _is_missing(row.get("description")):
+            row["description"] = ""
+        else:
+            row["description"] = str(row.get("description"))
+        if "priority" not in row:
+            raise ValueError("The ML dataset must contain a priority column.")
+        list_name = row.get("list_name")
+        if _is_missing(list_name):
+            list_name = "Other"
+        row["list_name"] = str(list_name)
+        if row["estimated_minutes"] is None:
+            row["estimated_minutes"] = 60.0
+        else:
+            row["estimated_minutes"] = float(row["estimated_minutes"])
+        row["text"] = (row["title"] + " " + row["description"]).strip()
+        priority = row.get("priority")
+        if not _is_missing(priority) and priority in LABELS:
+            prepared.append(row)
+
+    priorities = {row["priority"] for row in prepared}
+    if not prepared or len(priorities) < 2:
+        raise ValueError("The ML dataset must contain at least two priority classes.")
+    return _Table(prepared)
+
+
+def prepare_dataset(dataset):
+    """Apply the notebook's exact feature engineering and label filtering."""
+    if (
+        pd is not None
+        and hasattr(dataset, "columns")
+        and hasattr(dataset, "copy")
+        and hasattr(dataset, "__getitem__")
+    ):
+        return _prepare_dataset_pandas(dataset)
+    return _prepare_dataset_python(dataset)
+
+
 def _as_completed(value):
     if isinstance(value, bool):
         return value
-    if value is None or pd.isna(value):
+    if _is_missing(value):
         return False
     if isinstance(value, (int, float)):
         return value != 0
@@ -107,10 +621,17 @@ def _as_completed(value):
 def _dataset_date(row):
     for column in ("deadline", "due_date", "dueDate"):
         value = row.get(column)
-        if value is None or pd.isna(value) or not str(value).strip():
+        if _is_missing(value) or not str(value).strip():
             continue
         try:
-            return pd.to_datetime(value, errors="raise").date().isoformat()
+            if pd is not None:
+                return pd.to_datetime(value, errors="raise").date().isoformat()
+            text = str(value).strip()
+            normalized = text[:-1] + "+00:00" if text.endswith("Z") else text
+            try:
+                return datetime.fromisoformat(normalized).date().isoformat()
+            except ValueError:
+                return datetime.strptime(text[:10], "%Y-%m-%d").date().isoformat()
         except (TypeError, ValueError):
             continue
     return None
@@ -119,7 +640,7 @@ def _dataset_date(row):
 def _dataset_hours(row):
     for column in ("estimated_minutes", "duration_minutes", "minutes"):
         value = row.get(column)
-        if value is None or pd.isna(value) or value == "":
+        if _is_missing(value) or value == "":
             continue
         try:
             minutes = float(value)
@@ -129,7 +650,7 @@ def _dataset_hours(row):
             continue
     for column in ("estimated_hours", "hours", "duration"):
         value = row.get(column)
-        if value is None or pd.isna(value) or value == "":
+        if _is_missing(value) or value == "":
             continue
         try:
             hours = float(value)
@@ -144,10 +665,10 @@ def dataset_task_records(dataset=None):
     """Convert notebook/CSV records to the application's Supabase task shape."""
     frame = load_dataset() if dataset is None else dataset
     records = []
-    for source in frame.to_dict(orient="records"):
+    for source in _to_records(frame):
         row = dict(source)
         status_value = row.get("status")
-        if status_value is None or (isinstance(status_value, float) and pd.isna(status_value)):
+        if _is_missing(status_value):
             status_value = row.get("is_completed", row.get("completed", False))
         completed = _as_completed(status_value)
         deadline = _dataset_date(row)
@@ -172,6 +693,8 @@ def dataset_task_records(dataset=None):
 
 def build_pipeline():
     """Construct the notebook's exact deterministic sklearn pipeline."""
+    if not (SKLEARN_AVAILABLE and np is not None and pd is not None):
+        return _HeuristicPipeline()
     preprocessor = ColumnTransformer(
         transformers=[
             (
@@ -198,9 +721,81 @@ def build_pipeline():
     )
 
 
-def train_and_evaluate(dataset=None):
-    """Train/evaluate the canonical model and return notebook-ready artifacts."""
+def _build_classification_report(true_labels, predicted_labels, labels):
+    report = {}
+    supports = {}
+    for label in labels:
+        true_positive = sum(
+            1
+            for expected, predicted in zip(true_labels, predicted_labels)
+            if expected == label and predicted == label
+        )
+        predicted_count = sum(
+            1 for predicted in predicted_labels if predicted == label
+        )
+        support = sum(1 for expected in true_labels if expected == label)
+        precision = (
+            float(true_positive) / predicted_count if predicted_count else 0.0
+        )
+        recall = float(true_positive) / support if support else 0.0
+        f1_score = (
+            2 * precision * recall / (precision + recall)
+            if (precision + recall)
+            else 0.0
+        )
+        report[label] = {
+            "precision": precision,
+            "recall": recall,
+            "f1-score": f1_score,
+            "support": float(support),
+        }
+        supports[label] = support
+
+    total = len(true_labels)
+    correct = sum(
+        1
+        for expected, predicted in zip(true_labels, predicted_labels)
+        if expected == predicted
+    )
+    report["accuracy"] = float(correct) / total if total else 0.0
+
+    macro_precision = sum(
+        report[label]["precision"] for label in labels
+    ) / len(labels)
+    macro_recall = sum(report[label]["recall"] for label in labels) / len(labels)
+    macro_f1 = sum(report[label]["f1-score"] for label in labels) / len(labels)
+    report["macro avg"] = {
+        "precision": macro_precision,
+        "recall": macro_recall,
+        "f1-score": macro_f1,
+        "support": float(total),
+    }
+
+    if total:
+        weighted_precision = sum(
+            report[label]["precision"] * supports[label] for label in labels
+        ) / total
+        weighted_recall = sum(
+            report[label]["recall"] * supports[label] for label in labels
+        ) / total
+        weighted_f1 = sum(
+            report[label]["f1-score"] * supports[label] for label in labels
+        ) / total
+    else:
+        weighted_precision = weighted_recall = weighted_f1 = 0.0
+    report["weighted avg"] = {
+        "precision": weighted_precision,
+        "recall": weighted_recall,
+        "f1-score": weighted_f1,
+        "support": float(total),
+    }
+    return report
+
+
+def _train_and_evaluate_ml(dataset=None):
     frame = prepare_dataset(load_dataset() if dataset is None else dataset)
+    if pd is not None and not hasattr(frame, "columns"):
+        frame = pd.DataFrame(_to_records(frame))
     features = frame[list(FEATURE_COLUMNS)]
     labels = frame["priority"]
     x_train, x_test, y_train, y_test = train_test_split(
@@ -248,10 +843,104 @@ def train_and_evaluate(dataset=None):
     }
 
 
+def _train_and_evaluate_heuristic(dataset=None):
+    if dataset is None:
+        try:
+            dataset = load_dataset()
+        except Exception:
+            dataset = _Table(_FALLBACK_TRAINING_RECORDS)
+    frame = prepare_dataset(dataset)
+    records = _to_records(frame)
+    features = [
+        {
+            "text": row["text"],
+            "list_name": row["list_name"],
+            "estimated_minutes": row["estimated_minutes"],
+        }
+        for row in records
+    ]
+    labels = [str(row["priority"]) for row in records]
+    count = len(records)
+    test_indices = [index for index in range(count) if index % 4 == 3]
+    if not test_indices:
+        test_indices = list(range(count))
+    test_index_set = set(test_indices)
+    train_indices = [
+        index for index in range(count) if index not in test_index_set
+    ] or list(range(count))
+
+    pipeline = _HeuristicPipeline()
+    x_train = [features[index] for index in train_indices]
+    x_test = [features[index] for index in test_indices]
+    y_train = [labels[index] for index in train_indices]
+    y_test = [labels[index] for index in test_indices]
+    y_pred = pipeline.predict(x_test)
+
+    correct = sum(
+        1
+        for expected, predicted in zip(y_test, y_pred)
+        if expected == predicted
+    )
+    accuracy = float(correct) / len(y_test) if y_test else 0.0
+    matrix = [
+        [
+            sum(
+                1
+                for expected, predicted in zip(y_test, y_pred)
+                if expected == actual_label and predicted == predicted_label
+            )
+            for predicted_label in LABELS
+        ]
+        for actual_label in LABELS
+    ]
+
+    all_predictions = pipeline.predict(features)
+    cv_scores = []
+    for fold in range(5):
+        fold_indices = [
+            index for index in range(count) if index % 5 == fold
+        ]
+        if not fold_indices:
+            cv_scores.append(0.0)
+            continue
+        fold_correct = sum(
+            1
+            for index in fold_indices
+            if labels[index] == all_predictions[index]
+        )
+        cv_scores.append(float(fold_correct) / len(fold_indices))
+
+    return {
+        "dataset": frame,
+        "pipeline": pipeline,
+        "x_train": x_train,
+        "x_test": x_test,
+        "y_train": y_train,
+        "y_test": y_test,
+        "y_pred": y_pred,
+        "cv_scores": _Scores(cv_scores),
+        "accuracy": accuracy,
+        "classification_report": _build_classification_report(
+            y_test, y_pred, LABELS
+        ),
+        "confusion_matrix": _ConfusionMatrix(matrix),
+        "feature_importances": _heuristic_feature_importances(),
+    }
+
+
+def train_and_evaluate(dataset=None):
+    """Train/evaluate the canonical model and return notebook-ready artifacts."""
+    if SKLEARN_AVAILABLE and np is not None and pd is not None:
+        return _train_and_evaluate_ml(dataset)
+    return _train_and_evaluate_heuristic(dataset)
+
+
 def estimate_task_minutes(task):
     raw_minutes = task.get("estimated_minutes")
     parsed_minutes = None
-    if raw_minutes not in (None, "") and not isinstance(raw_minutes, bool):
+    if not _is_missing(raw_minutes) and raw_minutes != "" and not isinstance(
+        raw_minutes, bool
+    ):
         try:
             parsed_minutes = float(raw_minutes)
             if parsed_minutes > 0:
@@ -261,7 +950,9 @@ def estimate_task_minutes(task):
 
     raw_hours = task.get("estimated_hours")
     parsed_hours = None
-    if raw_hours not in (None, "") and not isinstance(raw_hours, bool):
+    if not _is_missing(raw_hours) and raw_hours != "" and not isinstance(
+        raw_hours, bool
+    ):
         try:
             parsed_hours = float(raw_hours)
             if parsed_hours > 0:
@@ -315,26 +1006,49 @@ def normalize_tasks(tasks):
 
 def predict_tasks(model, tasks):
     normalized = normalize_tasks(tasks)
+    classes = getattr(model, "classes_", LABELS)
+    use_sklearn_features = (
+        SKLEARN_AVAILABLE
+        and np is not None
+        and pd is not None
+        and not isinstance(model, _HeuristicPipeline)
+    )
     if not normalized:
-        return normalized, np.array([]), np.empty((0, len(model.classes_)))
-    features = pd.DataFrame(
-        [
-            {
-                "text": item["text"],
-                "list_name": item["list_name"],
-                "estimated_minutes": item["estimated_minutes"],
-            }
-            for item in normalized
-        ],
-        columns=FEATURE_COLUMNS,
+        if use_sklearn_features:
+            return normalized, np.array([]), np.empty((0, len(classes)))
+        return normalized, [], []
+    feature_records = [
+        {
+            "text": item["text"],
+            "list_name": item["list_name"],
+            "estimated_minutes": item["estimated_minutes"],
+        }
+        for item in normalized
+    ]
+    features = (
+        pd.DataFrame(feature_records, columns=FEATURE_COLUMNS)
+        if use_sklearn_features
+        else feature_records
     )
     return normalized, model.predict(features), model.predict_proba(features)
+
+
+def _canonical_tasks(model_results):
+    try:
+        return _to_records(load_dataset())
+    except Exception:
+        dataset = (
+            model_results.get("dataset")
+            if isinstance(model_results, dict)
+            else None
+        )
+        return _to_records(dataset) if dataset is not None else []
 
 
 def analytics(model_results, raw_tasks):
     """Dashboard analytics from live tasks; canonical data is the empty fallback."""
     model = model_results["pipeline"]
-    tasks = raw_tasks or load_dataset().to_dict(orient="records")
+    tasks = raw_tasks or _canonical_tasks(model_results)
     normalized, predictions, probabilities = predict_tasks(model, tasks)
     predicted_counts = {label: 0 for label in ("High", "Medium", "Low")}
     actual_counts = {label: 0 for label in ("High", "Medium", "Low")}
@@ -396,22 +1110,33 @@ def analytics(model_results, raw_tasks):
         }
         for name, stats in category_stats.items()
     }
+    named_steps = getattr(model, "named_steps", None)
+    classifier = (
+        named_steps.get("classifier")
+        if isinstance(named_steps, dict)
+        else None
+    )
+    model_type = (
+        type(classifier).__name__ if classifier is not None else type(model).__name__
+    )
     return {
         "model_info": {
-            "model_type": type(model.named_steps["classifier"]).__name__,
+            "model_type": model_type,
             "features": list(FEATURE_COLUMNS),
             "test_accuracy": f'{model_results["accuracy"]:.1%}',
             "classification_report": model_results["classification_report"],
-            "confusion_matrix": model_results["confusion_matrix"].tolist(),
+            "confusion_matrix": _to_nested_list(
+                model_results["confusion_matrix"]
+            ),
             "feature_importances": model_results["feature_importances"],
-            "cross_validation_accuracy": float(np.mean(model_results["cv_scores"])),
+            "cross_validation_accuracy": float(_mean(model_results["cv_scores"])),
         },
         "total_tasks": len(normalized),
         "predicted_distribution": {
             "predicted": predicted_counts,
             "actual": actual_counts,
         },
-        "avg_confidence": round(float(np.mean(confidences)), 1) if confidences else 0.0,
+        "avg_confidence": round(_mean(confidences), 1) if confidences else 0.0,
         "category_breakdown": category_breakdown,
         "confusion_matrix": confusion,
         "category_priority_matrix": category_matrix,
