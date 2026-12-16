@@ -5,10 +5,11 @@ import {
   isCorruptedNotebookSeed,
   toSupabaseTask
 } from "./api/supabaseData.js";
+import { getErrorMessage } from "../utils/errorMessage.js";
 
 class ApiError extends Error {
   constructor(message, status) {
-    super(message);
+    super(getErrorMessage(message, `Request failed${status ? ` (${status})` : ""}.`));
     this.name = "ApiError";
     this.status = status;
   }
@@ -40,7 +41,7 @@ async function withSupabaseFallback(operation, fallback) {
     return await operation(session);
   } catch (error) {
     if (isNetworkUnavailable(error)) return fallback();
-    throw new ApiError(error.message || "Supabase request failed.", error.status || 0);
+    throw new ApiError(getErrorMessage(error, "Supabase request failed."), error.status || 0);
   }
 }
 
@@ -56,10 +57,20 @@ async function request(path, { body, ...options } = {}) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
   });
   const contentType = response.headers.get("content-type") || "";
-  const data = contentType.includes("application/json") ? await response.json() : {};
+  let data = {};
+  if (contentType.includes("application/json")) {
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
+  }
 
   if (!response.ok) {
-    throw new ApiError(data.error || data.message || `Request failed (${response.status})`, response.status);
+    throw new ApiError(
+      getErrorMessage(data, `Request failed (${response.status})`),
+      response.status
+    );
   }
   return data;
 }

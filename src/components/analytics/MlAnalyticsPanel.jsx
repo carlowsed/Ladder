@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import AnimatedNumber from "@/components/common/AnimatedNumber.jsx";
 import { buildPriorityChartData } from "@/utils/mlAnalytics.js";
+import { getErrorMessage } from "@/utils/errorMessage.js";
 import ParticleChart from "@/components/analytics/ParticleChart.jsx";
 import { HeatmapGrid } from "@/components/common/heatmap-grid.jsx";
 
@@ -149,12 +150,13 @@ export default function MlAnalyticsPanel({ analytics, loading, error, onRetry })
   }
 
   if (error) {
+    const errorMessage = getErrorMessage(error, "Could not load ML analytics.");
     return (
       <div className="woblo-frame" role="alert">
         <div className="woblo-frame-header">
           <div>
             <div className="woblo-frame-title">ML Priority &amp; Task Analytics</div>
-            <div className="woblo-frame-desc">{error}</div>
+            <div className="woblo-frame-desc">{errorMessage}</div>
           </div>
           {onRetry && (
             <button type="button" className="secondary-button" onClick={onRetry}>

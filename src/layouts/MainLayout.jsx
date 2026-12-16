@@ -29,6 +29,7 @@ import {
   updateTask as updateTaskRequest
 } from "@/services/taskService.js";
 import { loadSettings, saveSettings } from "@/utils/settingsStore.js";
+import { getErrorMessage } from "@/utils/errorMessage.js";
 import { formatDisplayName, getUserEmail, getUserInitials, getWorkspaceTitle } from "@/utils/userProfile.js";
 import {
   clearGuestTasks,
@@ -288,7 +289,7 @@ function MainLayout() {
       const data = await getMlAnalytics(payload);
       setMlAnalytics(data);
     } catch (error) {
-      setMlError(error.message || "Could not load ML analytics.");
+      setMlError(getErrorMessage(error, "Could not load ML analytics."));
     } finally {
       setMlLoading(false);
     }
@@ -446,7 +447,7 @@ function MainLayout() {
       setAuthMessage("Your session has expired. Please log in again.");
       return;
     }
-    setToast(error.message);
+    setToast(getErrorMessage(error));
   }
 
   function computeEstimatedMinutes(startTime, endTime) {
@@ -480,7 +481,7 @@ function MainLayout() {
       setForm(prev => ({ ...prev, priority: result.priority }));
       setPredictionInfo({ priority: result.priority, confidence: result.confidence });
     } catch (error) {
-      setPredictionError(error.message || "Could not predict priority.");
+      setPredictionError(getErrorMessage(error, "Could not predict priority."));
     } finally {
       setPredictingPriority(false);
     }

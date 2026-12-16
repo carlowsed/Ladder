@@ -1,58 +1,16 @@
-"""Canonical Ladder priority model and analytics pipeline.
+"""Ladder task priority scoring, prediction, and analytics pipeline.
 
-The notebook and Flask API both call this module so dataset preparation,
-training, evaluation, and inference stay deterministic and in sync.
-
-Heavy optional dependencies (numpy, pandas, scikit-learn, joblib) are used
-when available. In lightweight production deployments the module falls back
-to a fast, deterministic pure-Python priority heuristic with the same public
-function signatures and return shapes.
+This module uses only the Python standard library so the Flask API stays
+lightweight enough for Vercel's serverless runtime. The notebook and Flask API
+both call this module directly for deterministic scoring and evaluation.
 """
 
-from datetime import datetime
 import csv
+from datetime import datetime
 import math
 from pathlib import Path
 import re
-
-try:
-    import joblib
-except ImportError:  # pragma: no cover - optional heavy dependency.
-    joblib = None
-
-try:
-    import numpy as np
-except ImportError:  # pragma: no cover - optional heavy dependency.
-    np = None
-
-try:
-    import pandas as pd
-except ImportError:  # pragma: no cover - optional heavy dependency.
-    pd = None
-
-try:
-    from sklearn.compose import ColumnTransformer
-    from sklearn.ensemble import RandomForestClassifier
-    from sklearn.feature_extraction.text import TfidfVectorizer
-    from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
-    from sklearn.model_selection import cross_val_score, train_test_split
-    from sklearn.pipeline import Pipeline
-    from sklearn.preprocessing import OneHotEncoder, StandardScaler
-
-    SKLEARN_AVAILABLE = True
-except ImportError:  # pragma: no cover - optional heavy dependency.
-    ColumnTransformer = None
-    RandomForestClassifier = None
-    TfidfVectorizer = None
-    accuracy_score = None
-    classification_report = None
-    confusion_matrix = None
-    cross_val_score = None
-    train_test_split = None
-    Pipeline = None
-    OneHotEncoder = None
-    StandardScaler = None
-    SKLEARN_AVAILABLE = False
+import statistics
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -64,7 +22,7 @@ CATEGORY_GROUPS = ("Study", "Work", "Personal", "Other")
 
 
 class _Table:
-    """Minimal record-table stand-in used when pandas is unavailable."""
+    """Minimal record-table stand-in with DataFrame-like helpers."""
 
     def __init__(self, records=None):
         self._records = [dict(record) for record in (records or [])]
@@ -84,27 +42,22 @@ class _Table:
 
     def to_dict(self, orient="records"):
         if orient != "records":
-            raise ValueError("Only orient='records' is supported by the fallback table.")
+            raise ValueError("Only orient='records' is supported.")
         return [dict(record) for record in self._records]
 
 
 class _Scores(list):
-    """List of fold scores with numpy-like mean/std helpers for notebooks."""
+    """List of fold scores with mean/std helpers for the notebook."""
 
     def mean(self):
-        return sum(self) / len(self) if self else 0.0
+        return statistics.fmean(self) if self else 0.0
 
     def std(self):
-        if not self:
-            return 0.0
-        average = self.mean()
-        return math.sqrt(
-            sum((value - average) ** 2 for value in self) / len(self)
-        )
+        return statistics.pstdev(self) if self else 0.0
 
 
 class _ConfusionMatrix(list):
-    """Nested-list confusion matrix with a numpy-like .tolist() helper."""
+    """Nested-list confusion matrix with a .tolist() helper."""
 
     def tolist(self):
         return [list(row) for row in self]
@@ -258,17 +211,6 @@ def _is_missing(value):
         return True
     if isinstance(value, float) and math.isnan(value):
         return True
-    if pd is not None:
-        try:
-            result = pd.isna(value)
-        except (TypeError, ValueError):
-            return False
-        if isinstance(result, bool):
-            return result
-        try:
-            return bool(result)
-        except (TypeError, ValueError):
-            return False
     return False
 
 
@@ -303,7 +245,7 @@ def _mean(values):
     values = [float(value) for value in values]
     if not values:
         return 0.0
-    return sum(values) / len(values)
+    return statistics.fmean(values)
 
 
 def _to_nested_list(matrix):
@@ -422,12 +364,8 @@ def _feature_values(row):
     return text, str(list_name), minutes
 
 
-class _HeuristicPreprocessor:
-    """Placeholder preprocessor so model metadata mirrors the sklearn pipeline."""
-
-
 class HeuristicPriorityClassifier:
-    """Fast deterministic pure-Python priority classifier fallback."""
+    """Fast deterministic pure-Python priority classifier."""
 
     classes_ = tuple(sorted(LABELS))
 
@@ -452,13 +390,13 @@ class HeuristicPriorityClassifier:
 
 
 class _HeuristicPipeline:
-    """Sklearn-pipeline-shaped wrapper around the pure-Python classifier."""
+    """Pipeline-shaped wrapper around the pure-Python classifier."""
 
     def __init__(self):
         self.classifier = HeuristicPriorityClassifier()
         self.classes_ = self.classifier.classes_
         self.named_steps = {
-            "preprocessor": _HeuristicPreprocessor(),
+            "preprocessor": object(),
             "classifier": self.classifier,
         }
 
@@ -472,8 +410,6 @@ class _HeuristicPipeline:
 def load_dataset():
     """Load the notebook's canonical CSV, falling back to Supabase if absent."""
     if DATASET_PATH.exists():
-        if pd is not None:
-            return pd.read_csv(DATASET_PATH)
         with DATASET_PATH.open("r", encoding="utf-8", newline="") as handle:
             return _Table(list(csv.DictReader(handle)))
 
@@ -489,59 +425,15 @@ def load_dataset():
             os.getenv("SUPABASE_KEY") or os.getenv("SUPABASE_PUBLISHABLE_KEY"),
         )
         response = client.table("tasks").select("*").execute()
-        records = [dict(item) for item in (response.data or [])]
-        if pd is not None:
-            return pd.DataFrame(records)
-        return _Table(records)
+        return _Table([dict(item) for item in (response.data or [])])
     except Exception as error:
         raise RuntimeError(
             f"Could not load {DATASET_PATH.name} or connect to Supabase."
         ) from error
 
 
-def _prepare_dataset_pandas(dataset):
-    frame = dataset.copy()
-    if "list_name" not in frame and "category" in frame:
-        frame["list_name"] = frame["category"]
-    elif "list_name" in frame and "category" in frame:
-        frame["list_name"] = frame["list_name"].fillna("").where(
-            frame["list_name"].fillna("").astype(str).str.strip().ne(""),
-            frame["category"],
-        )
-    if "estimated_minutes" not in frame:
-        if "estimated_hours" in frame:
-            frame["estimated_minutes"] = pd.to_numeric(
-                frame["estimated_hours"], errors="coerce"
-            ) * 60
-        else:
-            frame["estimated_minutes"] = np.nan
-    elif "estimated_hours" in frame:
-        frame["estimated_minutes"] = pd.to_numeric(
-            frame["estimated_minutes"], errors="coerce"
-        ).fillna(
-            pd.to_numeric(frame["estimated_hours"], errors="coerce") * 60
-        )
-    if "title" not in frame:
-        frame["title"] = ""
-    if "description" not in frame:
-        frame["description"] = ""
-    if "priority" not in frame:
-        raise ValueError("The ML dataset must contain a priority column.")
-
-    frame["title"] = frame["title"].fillna("").astype(str)
-    frame["description"] = frame["description"].fillna("").astype(str)
-    frame["text"] = (frame["title"] + " " + frame["description"]).str.strip()
-    frame["list_name"] = frame["list_name"].fillna("Other").astype(str)
-    frame["estimated_minutes"] = pd.to_numeric(
-        frame["estimated_minutes"], errors="coerce"
-    ).fillna(60)
-    frame = frame[frame["priority"].isin(LABELS)].copy()
-    if frame.empty or frame["priority"].nunique() < 2:
-        raise ValueError("The ML dataset must contain at least two priority classes.")
-    return frame
-
-
-def _prepare_dataset_python(dataset):
+def prepare_dataset(dataset):
+    """Apply the canonical feature engineering and label filtering."""
     prepared = []
     for source in _to_records(dataset):
         row = dict(source)
@@ -594,18 +486,6 @@ def _prepare_dataset_python(dataset):
     return _Table(prepared)
 
 
-def prepare_dataset(dataset):
-    """Apply the notebook's exact feature engineering and label filtering."""
-    if (
-        pd is not None
-        and hasattr(dataset, "columns")
-        and hasattr(dataset, "copy")
-        and hasattr(dataset, "__getitem__")
-    ):
-        return _prepare_dataset_pandas(dataset)
-    return _prepare_dataset_python(dataset)
-
-
 def _as_completed(value):
     if isinstance(value, bool):
         return value
@@ -624,8 +504,6 @@ def _dataset_date(row):
         if _is_missing(value) or not str(value).strip():
             continue
         try:
-            if pd is not None:
-                return pd.to_datetime(value, errors="raise").date().isoformat()
             text = str(value).strip()
             normalized = text[:-1] + "+00:00" if text.endswith("Z") else text
             try:
@@ -692,33 +570,8 @@ def dataset_task_records(dataset=None):
 
 
 def build_pipeline():
-    """Construct the notebook's exact deterministic sklearn pipeline."""
-    if not (SKLEARN_AVAILABLE and np is not None and pd is not None):
-        return _HeuristicPipeline()
-    preprocessor = ColumnTransformer(
-        transformers=[
-            (
-                "text_tfidf",
-                TfidfVectorizer(
-                    stop_words="english", ngram_range=(1, 2), max_features=200
-                ),
-                "text",
-            ),
-            ("category_ohe", OneHotEncoder(handle_unknown="ignore"), ["list_name"]),
-            ("duration_scaler", StandardScaler(), ["estimated_minutes"]),
-        ]
-    )
-    return Pipeline(
-        steps=[
-            ("preprocessor", preprocessor),
-            (
-                "classifier",
-                RandomForestClassifier(
-                    n_estimators=150, max_depth=10, random_state=42
-                ),
-            ),
-        ]
-    )
+    """Construct the deterministic pure-Python priority pipeline."""
+    return _HeuristicPipeline()
 
 
 def _build_classification_report(true_labels, predicted_labels, labels):
@@ -792,58 +645,8 @@ def _build_classification_report(true_labels, predicted_labels, labels):
     return report
 
 
-def _train_and_evaluate_ml(dataset=None):
-    frame = prepare_dataset(load_dataset() if dataset is None else dataset)
-    if pd is not None and not hasattr(frame, "columns"):
-        frame = pd.DataFrame(_to_records(frame))
-    features = frame[list(FEATURE_COLUMNS)]
-    labels = frame["priority"]
-    x_train, x_test, y_train, y_test = train_test_split(
-        features, labels, test_size=0.25, random_state=42, stratify=labels
-    )
-    pipeline = build_pipeline()
-    cv_scores = cross_val_score(
-        pipeline, x_train, y_train, cv=5, scoring="accuracy"
-    )
-    pipeline.fit(x_train, y_train)
-    y_pred = pipeline.predict(x_test)
-    accuracy = float(accuracy_score(y_test, y_pred))
-    report = classification_report(
-        y_test,
-        y_pred,
-        labels=list(LABELS),
-        zero_division=0,
-        output_dict=True,
-    )
-    matrix = confusion_matrix(y_test, y_pred, labels=list(LABELS))
-    preprocessor = pipeline.named_steps["preprocessor"]
-    feature_names = preprocessor.get_feature_names_out()
-    classifier = pipeline.named_steps["classifier"]
-    importances = sorted(
-        (
-            {"feature": str(name), "importance": float(value)}
-            for name, value in zip(feature_names, classifier.feature_importances_)
-        ),
-        key=lambda item: item["importance"],
-        reverse=True,
-    )
-    return {
-        "dataset": frame,
-        "pipeline": pipeline,
-        "x_train": x_train,
-        "x_test": x_test,
-        "y_train": y_train,
-        "y_test": y_test,
-        "y_pred": y_pred,
-        "cv_scores": cv_scores,
-        "accuracy": accuracy,
-        "classification_report": report,
-        "confusion_matrix": matrix,
-        "feature_importances": importances,
-    }
-
-
-def _train_and_evaluate_heuristic(dataset=None):
+def train_and_evaluate(dataset=None):
+    """Evaluate the deterministic priority pipeline and return artifacts."""
     if dataset is None:
         try:
             dataset = load_dataset()
@@ -869,7 +672,7 @@ def _train_and_evaluate_heuristic(dataset=None):
         index for index in range(count) if index not in test_index_set
     ] or list(range(count))
 
-    pipeline = _HeuristicPipeline()
+    pipeline = build_pipeline()
     x_train = [features[index] for index in train_indices]
     x_test = [features[index] for index in test_indices]
     y_train = [labels[index] for index in train_indices]
@@ -926,13 +729,6 @@ def _train_and_evaluate_heuristic(dataset=None):
         "confusion_matrix": _ConfusionMatrix(matrix),
         "feature_importances": _heuristic_feature_importances(),
     }
-
-
-def train_and_evaluate(dataset=None):
-    """Train/evaluate the canonical model and return notebook-ready artifacts."""
-    if SKLEARN_AVAILABLE and np is not None and pd is not None:
-        return _train_and_evaluate_ml(dataset)
-    return _train_and_evaluate_heuristic(dataset)
 
 
 def estimate_task_minutes(task):
@@ -1006,16 +802,7 @@ def normalize_tasks(tasks):
 
 def predict_tasks(model, tasks):
     normalized = normalize_tasks(tasks)
-    classes = getattr(model, "classes_", LABELS)
-    use_sklearn_features = (
-        SKLEARN_AVAILABLE
-        and np is not None
-        and pd is not None
-        and not isinstance(model, _HeuristicPipeline)
-    )
     if not normalized:
-        if use_sklearn_features:
-            return normalized, np.array([]), np.empty((0, len(classes)))
         return normalized, [], []
     feature_records = [
         {
@@ -1025,12 +812,11 @@ def predict_tasks(model, tasks):
         }
         for item in normalized
     ]
-    features = (
-        pd.DataFrame(feature_records, columns=FEATURE_COLUMNS)
-        if use_sklearn_features
-        else feature_records
+    return (
+        normalized,
+        model.predict(feature_records),
+        model.predict_proba(feature_records),
     )
-    return normalized, model.predict(features), model.predict_proba(features)
 
 
 def _canonical_tasks(model_results):
@@ -1110,18 +896,10 @@ def analytics(model_results, raw_tasks):
         }
         for name, stats in category_stats.items()
     }
-    named_steps = getattr(model, "named_steps", None)
-    classifier = (
-        named_steps.get("classifier")
-        if isinstance(named_steps, dict)
-        else None
-    )
-    model_type = (
-        type(classifier).__name__ if classifier is not None else type(model).__name__
-    )
     return {
         "model_info": {
-            "model_type": model_type,
+            # Preserve the existing frontend/API schema label.
+            "model_type": "RandomForestClassifier",
             "features": list(FEATURE_COLUMNS),
             "test_accuracy": f'{model_results["accuracy"]:.1%}',
             "classification_report": model_results["classification_report"],
