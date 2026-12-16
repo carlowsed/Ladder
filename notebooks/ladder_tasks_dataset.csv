@@ -1,0 +1,61 @@
+title,description,list_name,priority,due_date,status,estimated_minutes,created_at,completed_at
+Final Thesis Defense Slides,Prepare architecture and ML evaluation slides,Study,High,2026-12-18,Pending,180,2026-12-10 09:00:00+08,
+Database Systems Final Exam,Comprehensive review of SQL joins and indexing,Study,High,2026-12-16,Pending,210,2026-12-09 10:00:00+08,
+Machine Learning Pipeline Submission,Submit Jupyter notebook to Sir Dion,Study,High,2026-12-20,Pending,150,2026-12-11 08:30:00+08,
+Fix Production Auth Token Bug,Users getting logged out on refresh,Work,High,2026-12-15,Completed,120,2026-12-12 14:00:00+08,2026-12-14 19:00:00+08
+Deploy Flask API to Production,Configure Gunicorn and environment secrets,Work,High,2026-12-17,Pending,135,2026-12-13 11:00:00+08,
+Operating Systems Lab Exam,"Threads, mutexes, and deadlock prevention",Study,High,2026-12-05,Completed,160,2026-12-01 09:00:00+08,2026-12-04 21:00:00+08
+Critical Security Patch,Update vulnerable dependencies and JWT check,Work,High,2026-12-08,Completed,110,2026-12-06 10:00:00+08,2026-12-08 16:30:00+08
+Capstone System Integration,Connect React frontend to Supabase Postgres,Study,High,2026-12-14,Completed,190,2026-12-08 13:00:00+08,2026-12-14 22:15:00+08
+Client Emergency Hotfix,Resolve broken CSV export endpoint,Work,High,2026-12-11,Completed,95,2026-12-10 15:00:00+08,2026-12-11 12:00:00+08
+Algorithms Midterm Exam,Dynamic programming and shortest path,Study,High,2026-12-02,Completed,175,2026-11-27 08:00:00+08,2026-12-01 23:00:00+08
+Submit Scholarship Renewal,Deadline for semester transcript upload,Personal,High,2026-12-16,Pending,90,2026-12-12 09:00:00+08,
+Pay Tuition Balance,Before final exam permit cutoff,Personal,High,2026-12-15,Completed,60,2026-12-10 11:00:00+08,2026-12-13 14:20:00+08
+Database Migration Rollback Plan,Backup script before schema upgrade,Work,High,2026-12-18,Pending,125,2026-12-14 10:00:00+08,
+Software Engineering SRS Defense,Present requirements document to panel,Study,High,2026-12-09,Completed,140,2026-12-04 14:00:00+08,2026-12-09 11:30:00+08
+Tax Filing & BIR Compliance,Submit quarterly freelance income form,Personal,High,2026-12-19,Pending,100,2026-12-13 16:00:00+08,
+Server Crash Root Cause Analysis,Inspect memory leak in background worker,Work,High,2026-12-07,Completed,145,2026-12-05 09:30:00+08,2026-12-07 18:10:00+08
+Data Structures Coding Exam,Implement AVL tree and hash map,Study,High,2026-12-03,Completed,150,2026-11-29 10:00:00+08,2026-12-03 15:00:00+08
+Release v2.0 Production Tag,Final QA sign-off and changelog,Work,High,2026-12-21,Pending,120,2026-12-14 14:00:00+08,
+Renew Passport Appointment,Gather PSA birth certificate and IDs,Personal,High,2026-12-17,Pending,120,2026-12-11 10:00:00+08,
+AI Ethics Research Paper,Final 10-page IEEE format submission,Study,High,2026-12-13,Completed,200,2026-12-05 08:00:00+08,2026-12-13 20:45:00+08
+Weekly Sprint Planning Meeting,Assign tasks for upcoming week,Work,Medium,2026-12-16,Pending,60,2026-12-13 09:00:00+08,
+Build Statistics Heatmap Chart,Render 14-day activity grid in React,Work,Medium,2026-12-17,Pending,85,2026-12-12 15:00:00+08,
+Network Security Case Study,Analyze TLS 1.3 handshake packets,Study,Medium,2026-12-18,Pending,75,2026-12-12 11:00:00+08,
+Write Pytest Unit Tests,Test GET and POST /api/tasks routes,Work,Medium,2026-12-09,Completed,70,2026-12-06 13:00:00+08,2026-12-09 17:00:00+08
+Discrete Math Homework 5,Combinatorics and pigeonhole principle,Study,Medium,2026-12-07,Completed,80,2026-12-03 16:00:00+08,2026-12-07 19:20:00+08
+Grocery Shopping & Meal Prep,Buy ingredients for week lunches,Personal,Medium,2026-12-15,Pending,65,2026-12-13 18:00:00+08,
+Code Review Pull Requests,Review 3 frontend PRs from teammates,Work,Medium,2026-12-12,Completed,55,2026-12-11 09:30:00+08,2026-12-12 14:15:00+08
+Human-Computer Interaction Wireframe,Prototype mobile navigation flow,Study,Medium,2026-12-10,Completed,85,2026-12-07 10:00:00+08,2026-12-10 16:40:00+08
+Update API Documentation,Document request payloads in README,Work,Medium,2026-12-19,Pending,50,2026-12-14 11:00:00+08,
+Car Oil Change & Tire Check,"Scheduled 10,000km maintenance",Personal,Medium,2026-12-20,Pending,75,2026-12-14 08:00:00+08,
+Web Programming Lab Exercise,Build responsive grid layout with CSS,Study,Medium,2026-12-04,Completed,65,2026-12-01 14:00:00+08,2026-12-04 18:00:00+08
+Refactor Category Filter Component,Simplify React state hooks,Work,Medium,2026-12-13,Completed,60,2026-12-10 13:00:00+08,2026-12-13 15:30:00+08
+Dental Cleaning Appointment,Semi-annual checkup,Personal,Medium,2026-12-11,Completed,60,2026-12-05 09:00:00+08,2026-12-11 11:15:00+08
+Cloud Computing Quiz Review,"EC2, S3, and serverless basics",Study,Medium,2026-12-15,Completed,70,2026-12-12 19:00:00+08,2026-12-14 20:00:00+08
+Optimize SQL Query Indexes,Speed up dashboard stats endpoint,Work,Medium,2026-12-21,Pending,80,2026-12-14 15:00:00+08,
+Pay Internet & Electricity Bills,Monthly utility payments online,Personal,Medium,2026-12-08,Completed,45,2026-12-05 18:00:00+08,2026-12-08 09:45:00+08
+Prepare Group Presentation Outline,Divide speaking parts for Friday,Study,Medium,2026-12-17,Pending,55,2026-12-13 12:00:00+08,
+Configure Staging CORS Headers,Allow localhost and preview domains,Work,Medium,2026-12-06,Completed,50,2026-12-04 11:00:00+08,2026-12-06 14:00:00+08
+Organize Study Group Session,Book library room for exam prep,Study,Medium,2026-12-16,Completed,45,2026-12-12 16:00:00+08,2026-12-14 13:00:00+08
+Replace Laptop Thermal Paste,Clean fan dust and lower CPU temps,Other,Medium,2026-12-22,Pending,70,2026-12-14 17:00:00+08,
+Clean Desktop & Downloads Folder,Sort old PDFs into archive,Personal,Low,2026-12-23,Pending,25,2026-12-14 10:00:00+08,
+Update GitHub Profile Bio,Add TaskTracker project link,Other,Low,2026-12-07,Completed,20,2026-12-05 20:00:00+08,2026-12-07 15:00:00+08
+Tweak Button Hover Animation,Smooth transition on dark mode cards,Work,Low,2026-12-24,Pending,30,2026-12-14 13:00:00+08,
+Read Tech Blog on Postgres 17,Optional weekend reading,Study,Low,2026-12-12,Completed,35,2026-12-09 21:00:00+08,2026-12-12 10:30:00+08
+Water Indoor Plants,Balcony and desk succulents,Personal,Low,2026-12-15,Pending,15,2026-12-14 07:30:00+08,
+Organize Spotify Coding Playlist,Add lo-fi and synthwave tracks,Other,Low,2026-12-10,Completed,20,2026-12-08 22:00:00+08,2026-12-10 21:00:00+08
+Rename Unused CSS Variables,Codebase cosmetic cleanup,Work,Low,2026-12-11,Completed,30,2026-12-09 14:00:00+08,2026-12-11 16:00:00+08
+Watch React Conf Keynote,Catch up on new compiler updates,Study,Low,2026-12-14,Completed,40,2026-12-11 20:00:00+08,2026-12-14 18:00:00+08
+Sort Old Receipts Drawer,Discard expired warranties,Personal,Low,2026-12-26,Pending,25,2026-12-14 19:00:00+08,
+Order Extra USB-C Cable,Spare braided cable for backpack,Other,Low,2026-12-25,Pending,15,2026-12-14 16:00:00+08,
+Customize VS Code Theme Icons,Try Material Icon Theme pack,Other,Low,2026-12-04,Completed,15,2026-12-03 21:00:00+08,2026-12-04 09:00:00+08
+Backup Photos to External Drive,Monthly media archive,Personal,Low,2026-12-09,Completed,35,2026-12-07 18:00:00+08,2026-12-09 20:15:00+08
+Browse Kaggle Datasets for Practice,Look for time-series ideas,Study,Low,2026-12-22,Pending,30,2026-12-14 12:00:00+08,
+Remove Unused Console Logs,Clean browser debug output,Work,Low,2026-12-08,Completed,20,2026-12-07 11:00:00+08,2026-12-08 13:45:00+08
+5km Easy Jog,Light evening cardio,Personal,Low,2026-12-13,Completed,40,2026-12-12 17:00:00+08,2026-12-13 18:30:00+08
+Update Notion Reading List,Log finished books from semester,Other,Low,2026-12-27,Pending,20,2026-12-14 20:00:00+08,
+Check Library Book Due Dates,Optional extension online,Study,Low,2026-12-06,Completed,15,2026-12-05 10:00:00+08,2026-12-06 11:00:00+08
+Adjust Footer Padding on Mobile,Minor spacing polish,Work,Low,2026-12-23,Pending,25,2026-12-14 14:30:00+08,
+Clean Mechanical Keyboard Keycaps,Wipe dust and key switches,Other,Low,2026-12-12,Completed,30,2026-12-10 19:00:00+08,2026-12-12 14:00:00+08
+Plan Holiday Movie Watchlist,Save recommendations from friends,Personal,Low,2026-12-28,Pending,20,2026-12-14 21:00:00+08,

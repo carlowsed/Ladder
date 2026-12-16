@@ -1,0 +1,8 @@
+.app-shell:not(.dark) {
+  --ladder-logo-contrast: #fff;
+}
+
+.app-shell.dark {
+  --ladder-logo-mark: #fff;
+  --ladder-logo-contrast: #111;
+}

@@ -1,0 +1,217 @@
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { Check, X } from "lucide-react";
+import { login, register } from "@/services/taskService.js";
+import { isSupabaseConfigured, supabase } from "@/config/supabaseClient.js";
+import LadderLogo from "@/assets/icons/LadderLogo.jsx";
+import { PASSWORD_REQUIREMENTS_MESSAGE } from "@/utils/passwordPolicy.js";
+
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS = 60 * 1000;
+
+export default function AuthLayout({ onAuthenticated, message, onCancel }) {
+  const [mode, setMode] = useState("login");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockoutUntil, setLockoutUntil] = useState(0);
+  const [lockoutRemaining, setLockoutRemaining] = useState(0);
+
+  const isRegistering = mode === "register";
+  const isLoginLocked = mode === "login" && lockoutRemaining > 0;
+  const passwordChecks = [
+    { id: "length", label: "At least 8 characters", met: password.length >= 8 },
+    { id: "uppercase", label: "At least one uppercase letter", met: /[A-Z]/.test(password) },
+    { id: "lowercase", label: "At least one lowercase letter", met: /[a-z]/.test(password) },
+    { id: "number", label: "At least one number", met: /[0-9]/.test(password) },
+    { id: "special", label: "At least one special character", met: /[^A-Za-z0-9\s]/.test(password) }
+  ];
+  const isPasswordStrong = passwordChecks.every(check => check.met);
+
+  useEffect(() => {
+    if (!lockoutUntil) return undefined;
+
+    function updateLockoutCountdown() {
+      const remaining = Math.max(0, Math.ceil((lockoutUntil - Date.now()) / 1000));
+      setLockoutRemaining(remaining);
+      if (remaining <= 0) {
+        setLockoutUntil(0);
+        setFailedAttempts(0);
+      }
+    }
+
+    updateLockoutCountdown();
+    const intervalId = window.setInterval(updateLockoutCountdown, 250);
+    return () => window.clearInterval(intervalId);
+  }, [lockoutUntil]);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (isLoginLocked) return;
+    setError("");
+
+    if (isRegistering) {
+      if (!isPasswordStrong) {
+        setError(PASSWORD_REQUIREMENTS_MESSAGE);
+        return;
+      }
+      if (password !== confirm) {
+        setError("Passwords do not match!");
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      const user = isRegistering
+        ? await register({ username, email, full_name: fullName, password, confirm })
+        : await login({ username, password });
+      setFailedAttempts(0);
+      setLockoutUntil(0);
+      setLockoutRemaining(0);
+      onAuthenticated(user);
+    } catch (requestError) {
+      if (mode === "login") {
+        const nextAttempts = failedAttempts + 1;
+        setFailedAttempts(nextAttempts);
+        if (nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+          setLockoutUntil(Date.now() + LOGIN_LOCKOUT_MS);
+          setLockoutRemaining(Math.ceil(LOGIN_LOCKOUT_MS / 1000));
+          setError("");
+        } else {
+          setError(requestError.message || "Invalid username or password.");
+        }
+      } else {
+        setError(requestError.message || "Could not create your account.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function signInWithGoogle() {
+    if (!supabase) return;
+    setError("");
+    setSubmitting(true);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin }
+      });
+      if (oauthError) throw oauthError;
+    } catch (oauthError) {
+      setError(oauthError.message || "Google sign-in could not be started.");
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <motion.div
+      className="auth-modal-backdrop"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onMouseDown={event => event.target === event.currentTarget && onCancel()}
+    >
+      <motion.main
+        className="auth-card auth-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-title"
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 10, scale: 0.98 }}
+      >
+        <button className="icon-button auth-close" type="button" onClick={onCancel} aria-label="Close sign in">
+          <X size={18} />
+        </button>
+        <div className="brand auth-brand"><LadderLogo size={36} /><span>Ladder</span></div>
+        <h1 id="auth-title">{isRegistering ? "Create your account" : "Welcome back"}</h1>
+        <p className="auth-description">
+          {isRegistering ? "Create an account to sync your tasks across devices." : "Log in to access your saved account tasks."}
+        </p>
+        {message && <p className="auth-message" role="status">{message}</p>}
+        {error && !isLoginLocked && <p className="auth-error" role="alert">{error}</p>}
+        {isLoginLocked && (
+          <p className="auth-error auth-lockout" role="alert">
+            Too many failed sign-in attempts. Try again in {lockoutRemaining}s.
+          </p>
+        )}
+        <button className="auth-google-button" type="button" disabled={submitting || !isSupabaseConfigured} onClick={signInWithGoogle}>
+          <svg className="google-g-icon" viewBox="0 0 48 48" role="img" aria-label="Google">
+            <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.9 6.1-15Z" />
+            <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.2A20 20 0 0 0 24 44Z" />
+            <path fill="#FBBC05" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.2H5.8a20 20 0 0 0 0 17.6l6.8-5.2Z" />
+            <path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.9-5.9C34.1 5.8 29.5 4 24 4A20 20 0 0 0 5.8 15.2l6.8 5.2C14.2 15.6 18.7 12 24 12Z" />
+          </svg>
+          Continue with Google
+        </button>
+        <div className="auth-email-divider"><span>or continue with email</span></div>
+        <form className="auth-form" onSubmit={submit}>
+          <label>
+            <span>{isRegistering ? "Username" : isSupabaseConfigured ? "Email address" : "Username"}</span>
+            <input autoComplete={isRegistering ? "username" : isSupabaseConfigured ? "email" : "username"} required value={username} onChange={event => setUsername(event.target.value)} />
+          </label>
+          {isRegistering && <label><span>Full name</span><input autoComplete="name" value={fullName} onChange={event => setFullName(event.target.value)} /></label>}
+          {isRegistering && <label><span>Email</span><input type="email" autoComplete="email" required={isSupabaseConfigured} value={email} onChange={event => setEmail(event.target.value)} /></label>}
+          {isRegistering ? (
+            <label>
+              <span>Password</span>
+              <input
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={password}
+                onChange={event => setPassword(event.target.value)}
+              />
+            </label>
+          ) : (
+            <label>
+              <span>Password</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={event => setPassword(event.target.value)}
+              />
+            </label>
+          )}
+          {isRegistering && (
+            <ul className="password-checklist" aria-label="Password requirements">
+              {passwordChecks.map(check => (
+                <li key={check.id} className={check.met ? "is-met" : "is-unmet"}>
+                  <span className="password-check-icon" aria-hidden="true">
+                    {check.met ? <Check size={11} /> : <X size={11} />}
+                  </span>
+                  {check.label}
+                </li>
+              ))}
+            </ul>
+          )}
+          {isRegistering && <label><span>Confirm password</span><input type="password" autoComplete="new-password" required value={confirm} onChange={event => setConfirm(event.target.value)} /></label>}
+          <button className="primary-button auth-submit" disabled={submitting || isLoginLocked}>
+            {isLoginLocked
+              ? `Locked — try again in ${lockoutRemaining}s`
+              : submitting
+                ? "Please wait..."
+                : isRegistering ? "Create account" : "Log in"}
+          </button>
+        </form>
+        <p className="auth-switch">
+          {isRegistering ? "Already have an account?" : "New to Ladder?"}
+          <button type="button" onClick={() => { setError(""); setMode(isRegistering ? "login" : "register"); }}>
+            {isRegistering ? "Log in" : "Create account"}
+          </button>
+        </p>
+        <button className="auth-continue" type="button" onClick={onCancel}>Continue as guest</button>
+      </motion.main>
+    </motion.div>
+  );
+}
