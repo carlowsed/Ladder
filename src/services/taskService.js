@@ -409,11 +409,16 @@ export async function predictTaskPriority({ title, description, listName, estima
 }
 
 export async function getMlAnalytics(tasks = null) {
+  const session = await getSupabaseSession();
+  const headers = session?.access_token
+    ? { Authorization: `Bearer ${session.access_token}` }
+    : undefined;
   if (Array.isArray(tasks)) {
     return request("/api/ml-analytics", {
       method: "POST",
+      headers,
       body: { tasks }
     });
   }
-  return request("/api/ml-analytics");
+  return request("/api/ml-analytics", { headers });
 }

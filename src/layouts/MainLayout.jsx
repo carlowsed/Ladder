@@ -279,6 +279,7 @@ function MainLayout() {
           priority: task.priority,
           status: task.status,
           completed: task.status === "Completed",
+          due_date: task.dueDate,
           start_time: task.startTime,
           end_time: task.endTime,
           estimated_minutes: task.estimatedHours

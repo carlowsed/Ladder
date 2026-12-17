@@ -6,8 +6,9 @@ both call this module directly for deterministic scoring and evaluation.
 """
 
 import csv
-from datetime import datetime
+from datetime import date, datetime
 import math
+import os
 from pathlib import Path
 import re
 import statistics
@@ -226,6 +227,54 @@ def _to_float(value):
     return result
 
 
+def _parse_datetime(value):
+    """Parse ISO timestamps (including ``Z`` and offsets) without raising."""
+    if _is_missing(value) or isinstance(value, bool):
+        return None
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, date):
+        return datetime(value.year, value.month, value.day)
+    text = str(value).strip()
+    if not text:
+        return None
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        pass
+    for candidate, fmt in (
+        (text[:10], "%Y-%m-%d"),
+        (text[:10], "%Y/%m/%d"),
+        (text, "%Y-%m-%dT%H:%M:%S"),
+    ):
+        try:
+            return datetime.strptime(candidate, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def _supabase_credentials():
+    """Read Supabase settings, accepting both server and Vite-prefixed env names."""
+    url = (os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL") or "").strip()
+    key = ""
+    for name in (
+        "SUPABASE_ANON_KEY",
+        "SUPABASE_PUBLISHABLE_KEY",
+        "SUPABASE_KEY",
+        "VITE_SUPABASE_ANON_KEY",
+        "VITE_SUPABASE_PUBLISHABLE_KEY",
+        "VITE_SUPABASE_KEY",
+    ):
+        candidate = (os.getenv(name) or "").strip()
+        if candidate:
+            key = candidate
+            break
+    return url, key
+
+
 def _to_records(dataset):
     if dataset is None:
         return []
@@ -414,16 +463,15 @@ def load_dataset():
             return _Table(list(csv.DictReader(handle)))
 
     try:
-        import os
         from dotenv import load_dotenv
 
         load_dotenv(PROJECT_ROOT / ".env", override=True)
         from supabase import create_client
 
-        client = create_client(
-            os.getenv("SUPABASE_URL"),
-            os.getenv("SUPABASE_KEY") or os.getenv("SUPABASE_PUBLISHABLE_KEY"),
-        )
+        url, key = _supabase_credentials()
+        if not url or not key:
+            raise RuntimeError("Supabase credentials are not configured.")
+        client = create_client(url, key)
         response = client.table("tasks").select("*").execute()
         return _Table([dict(item) for item in (response.data or [])])
     except Exception as error:
@@ -500,18 +548,9 @@ def _as_completed(value):
 
 def _dataset_date(row):
     for column in ("deadline", "due_date", "dueDate"):
-        value = row.get(column)
-        if _is_missing(value) or not str(value).strip():
-            continue
-        try:
-            text = str(value).strip()
-            normalized = text[:-1] + "+00:00" if text.endswith("Z") else text
-            try:
-                return datetime.fromisoformat(normalized).date().isoformat()
-            except ValueError:
-                return datetime.strptime(text[:10], "%Y-%m-%d").date().isoformat()
-        except (TypeError, ValueError):
-            continue
+        parsed = _parse_datetime(row.get(column))
+        if parsed is not None:
+            return parsed.date().isoformat()
     return None
 
 
@@ -774,7 +813,11 @@ def estimate_task_minutes(task):
 
 def normalize_tasks(tasks):
     normalized = []
+    if not tasks:
+        return normalized
     for item in tasks:
+        if not isinstance(item, dict):
+            continue
         title = str(item.get("title") or "").strip()
         description = str(item.get("description") or "").strip()
         list_name = str(
@@ -784,8 +827,25 @@ def normalize_tasks(tasks):
             or "Other"
         ).strip() or "Other"
         status = item.get("status")
-        if status is None:
-            status = "completed" if item.get("completed") else "pending"
+        if _is_missing(status) or not str(status).strip():
+            status = "completed" if _as_completed(item.get("completed")) else "pending"
+        else:
+            status = "completed" if _as_completed(status) else "pending"
+        priority = item.get("priority")
+        if _is_missing(priority) or not str(priority).strip():
+            priority = "Medium"
+        else:
+            priority = str(priority).strip().title()
+        due = None
+        for column in ("due_date", "dueDate", "deadline"):
+            due = _parse_datetime(item.get(column))
+            if due is not None:
+                break
+        created = None
+        for column in ("created_at", "createdAt", "created_date"):
+            created = _parse_datetime(item.get(column))
+            if created is not None:
+                break
         normalized.append(
             {
                 "id": item.get("id"),
@@ -793,8 +853,10 @@ def normalize_tasks(tasks):
                 "text": f"{title} {description}".strip() or "Task",
                 "list_name": list_name,
                 "estimated_minutes": estimate_task_minutes(item),
-                "actual_priority": str(item.get("priority") or "Medium").strip(),
-                "status": str(status).strip().lower(),
+                "actual_priority": priority,
+                "status": str(status).strip().lower() or "pending",
+                "due_date": due.date().isoformat() if due else None,
+                "created_at": created.isoformat() if created else None,
             }
         )
     return normalized
@@ -831,10 +893,16 @@ def _canonical_tasks(model_results):
         return _to_records(dataset) if dataset is not None else []
 
 
-def analytics(model_results, raw_tasks):
-    """Dashboard analytics from live tasks; canonical data is the empty fallback."""
-    model = model_results["pipeline"]
-    tasks = raw_tasks or _canonical_tasks(model_results)
+def analytics(model_results, raw_tasks=None):
+    """Dashboard analytics from live tasks; zero tasks return empty defaults."""
+    model_results = model_results if isinstance(model_results, dict) else {}
+    model = model_results.get("pipeline")
+    if model is None:
+        raise ValueError("The priority prediction model is not available.")
+    if raw_tasks is None:
+        tasks = _canonical_tasks(model_results)
+    else:
+        tasks = list(raw_tasks) if isinstance(raw_tasks, (list, tuple)) else []
     normalized, predictions, probabilities = predict_tasks(model, tasks)
     predicted_counts = {label: 0 for label in ("High", "Medium", "Low")}
     actual_counts = {label: 0 for label in ("High", "Medium", "Low")}
@@ -851,13 +919,16 @@ def analytics(model_results, raw_tasks):
     }
     urgent = []
     confidences = []
-    classes = [str(label) for label in model.classes_]
+    classes = [str(label) for label in getattr(model, "classes_", LABELS)]
     high_index = classes.index("High") if "High" in classes else None
 
     for idx, row in enumerate(normalized):
         predicted = str(predictions[idx])
         probs = probabilities[idx]
-        confidence = round(float(probs[classes.index(predicted)]) * 100, 1)
+        if predicted in classes:
+            confidence = round(float(probs[classes.index(predicted)]) * 100, 1)
+        else:
+            confidence = 0.0
         confidences.append(confidence)
         if predicted in predicted_counts:
             predicted_counts[predicted] += 1
@@ -884,6 +955,7 @@ def analytics(model_results, raw_tasks):
                     ) if high_index is not None else 0.0,
                     "confidence": confidence,
                     "estimated_minutes": int(round(row["estimated_minutes"])),
+                    "due_date": row.get("due_date"),
                 }
             )
     urgent.sort(key=lambda item: item["high_probability"], reverse=True)
@@ -896,18 +968,21 @@ def analytics(model_results, raw_tasks):
         }
         for name, stats in category_stats.items()
     }
+    accuracy = model_results.get("accuracy") or 0.0
     return {
         "model_info": {
             # Preserve the existing frontend/API schema label.
             "model_type": "RandomForestClassifier",
             "features": list(FEATURE_COLUMNS),
-            "test_accuracy": f'{model_results["accuracy"]:.1%}',
-            "classification_report": model_results["classification_report"],
+            "test_accuracy": f"{float(accuracy):.1%}",
+            "classification_report": model_results.get("classification_report") or {},
             "confusion_matrix": _to_nested_list(
-                model_results["confusion_matrix"]
+                model_results.get("confusion_matrix")
             ),
-            "feature_importances": model_results["feature_importances"],
-            "cross_validation_accuracy": float(_mean(model_results["cv_scores"])),
+            "feature_importances": model_results.get("feature_importances") or [],
+            "cross_validation_accuracy": float(
+                _mean(model_results.get("cv_scores") or [])
+            ),
         },
         "total_tasks": len(normalized),
         "predicted_distribution": {
@@ -924,8 +999,12 @@ def analytics(model_results, raw_tasks):
 
 def predict_priority(model, task):
     normalized, predictions, probabilities = predict_tasks(model, [task])
+    if not predictions:
+        return {"priority": "Medium", "confidence": 0.0}
     predicted = str(predictions[0])
-    classes = [str(label) for label in model.classes_]
+    classes = [str(label) for label in getattr(model, "classes_", LABELS)]
+    if predicted not in classes:
+        return {"priority": "Medium", "confidence": 0.0}
     confidence = round(
         float(probabilities[0][classes.index(predicted)]) * 100, 1
     )

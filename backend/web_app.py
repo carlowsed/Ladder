@@ -6,8 +6,11 @@ import re
 import secrets
 import smtplib
 import sqlite3
+import sys
+import tempfile
 import threading
 import time
+import traceback
 from datetime import date, datetime
 from email.message import EmailMessage
 from email.utils import formataddr, parseaddr
@@ -47,7 +50,21 @@ except ImportError:
 
 BACKEND_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BACKEND_DIR.parent
-DEFAULT_DATABASE = str(PROJECT_ROOT / "task_tracker.db")
+
+
+def _resolve_database_path():
+    """Use a writable location on Vercel, whose deployment filesystem is read-only."""
+    override = (
+        os.getenv("TASKHUB_DATABASE_PATH") or os.getenv("DATABASE_PATH") or ""
+    ).strip()
+    if override:
+        return override
+    if os.getenv("VERCEL", "").strip().lower() in {"1", "true", "yes"}:
+        return str(Path(tempfile.gettempdir()) / "task_tracker.db")
+    return str(PROJECT_ROOT / "task_tracker.db")
+
+
+DEFAULT_DATABASE = _resolve_database_path()
 REACT_DIST_DIR = PROJECT_ROOT / "dist"
 DEFAULT_TASK_LIST_NAMES = ("Work", "Personal", "Study", "Other")
 
@@ -130,20 +147,45 @@ def _debug_enabled():
     return os.getenv("FLASK_DEBUG", "").strip().lower() in {"1", "true", "yes"}
 
 
-def _get_supabase_client():
+def _supabase_url():
+    return (
+        os.getenv("SUPABASE_URL")
+        or os.getenv("VITE_SUPABASE_URL")
+        or ""
+    ).strip() or None
+
+
+def _supabase_anon_key():
+    for name in (
+        "SUPABASE_ANON_KEY",
+        "SUPABASE_PUBLISHABLE_KEY",
+        "SUPABASE_KEY",
+        "VITE_SUPABASE_ANON_KEY",
+        "VITE_SUPABASE_PUBLISHABLE_KEY",
+        "VITE_SUPABASE_KEY",
+    ):
+        value = (os.getenv(name) or "").strip()
+        if value:
+            return value
+    return None
+
+
+def _supabase_service_key():
+    for name in ("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_KEY"):
+        value = (os.getenv(name) or "").strip()
+        if value:
+            return value
+    return None
+
+
+def _get_supabase_client(token=None):
     candidate = globals().get("supabase")
     if candidate is not None:
         auth = getattr(candidate, "auth", None)
         if auth is not None and callable(getattr(auth, "get_user", None)):
             return candidate
-    supabase_url = os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL")
-    supabase_key = (
-        os.getenv("SUPABASE_PUBLISHABLE_KEY")
-        or os.getenv("SUPABASE_ANON_KEY")
-        or os.getenv("SUPABASE_KEY")
-        or os.getenv("VITE_SUPABASE_PUBLISHABLE_KEY")
-        or os.getenv("VITE_SUPABASE_ANON_KEY")
-    )
+    supabase_url = _supabase_url()
+    supabase_key = _supabase_service_key() or _supabase_anon_key()
     if not supabase_url or not supabase_key:
         return None
     factory = globals().get("create_client")
@@ -152,9 +194,15 @@ def _get_supabase_client():
     if factory is None:
         return None
     try:
-        return factory(supabase_url, supabase_key)
+        client = factory(supabase_url, supabase_key)
     except Exception:
         return None
+    if token:
+        try:
+            client.postgrest.auth(token)
+        except Exception:
+            pass
+    return client
 
 
 def _normalize_supabase_user(response):
@@ -186,6 +234,18 @@ def _normalize_supabase_user(response):
         "id": str(user_id) if user_id else email.strip(),
         "email": email.strip(),
     }
+
+
+def _request_bearer_token():
+    """Return a well-formed bearer token from the request, or None."""
+    header = request.headers.get("Authorization", "")
+    if not isinstance(header, str):
+        return None
+    value = header.strip()
+    if not value.lower().startswith("bearer "):
+        return None
+    token = value[7:].strip()
+    return token or None
 
 
 def validate_password_strength(password):
@@ -245,22 +305,37 @@ def _validate_task_fields(title, description, priority, category, deadline):
             raise ValueError(f"{field} is too long.")
 
 
-def _fetch_supabase_tasks():
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_PUBLISHABLE_KEY")
-    if not url or not key:
+def _fetch_supabase_tasks(token=None, user_id=None):
+    """Fetch tasks from Supabase, tolerating missing credentials or bad tokens."""
+    client = _get_supabase_client(token=token)
+    if client is None:
         return None
     try:
-        from supabase import create_client
-        client = create_client(url, key)
         resp = client.table("tasks").select("*").execute()
-        return resp.data if resp and resp.data else None
     except Exception:
         return None
+    rows = getattr(resp, "data", None) if resp is not None else None
+    if rows is None and isinstance(resp, dict):
+        rows = resp.get("data")
+    if rows is None:
+        return None
+    try:
+        records = [dict(row) for row in rows]
+    except (TypeError, ValueError):
+        return None
+    if user_id and any("user_id" in row for row in records):
+        return [
+            row for row in records
+            if str(row.get("user_id")) == str(user_id)
+        ]
+    return records
 
 
 def _fetch_sqlite_tasks(database, user_id=None):
-    conn = get_db(database)
+    try:
+        conn = get_db(database)
+    except sqlite3.Error:
+        return []
     query = """
         SELECT t.id, t.title, t.description, t.deadline, t.priority,
                t.category, t.status, t.estimated_hours, t.start_time, t.end_time,
@@ -276,8 +351,12 @@ def _fetch_sqlite_tasks(database, user_id=None):
     if user_id is not None:
         query += " WHERE t.user_id = ?"
         params = (user_id,)
-    rows = conn.execute(query, params).fetchall()
-    conn.close()
+    try:
+        rows = conn.execute(query, params).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        conn.close()
     return [dict(row) for row in rows]
 
 
@@ -689,7 +768,12 @@ def create_app(config=None):
     if production:
         app.config["SESSION_COOKIE_SECURE"] = True
 
-    init_database(app.config["DATABASE"])
+    try:
+        init_database(app.config["DATABASE"])
+    except Exception:
+        # Vercel's filesystem is read-only outside /tmp; never fail module import.
+        print("Could not initialize the local SQLite database:", file=sys.stderr)
+        traceback.print_exc()
 
     api_rate_limiter = RateLimiter()
     digest_rate_limiter = RateLimiter()
@@ -1267,10 +1351,7 @@ def create_app(config=None):
 
     @app.route("/api/notifications/send-digest", methods=["POST"])
     def api_send_notification_digest():
-        auth_header = request.headers.get("Authorization", "")
-        token = ""
-        if isinstance(auth_header, str) and auth_header.lower().startswith("bearer "):
-            token = auth_header[7:].strip()
+        token = _request_bearer_token()
         if not token:
             return jsonify({"error": "Authentication required."}), 401
 
@@ -1677,60 +1758,10 @@ def create_app(config=None):
 
     @app.route("/api/predict-priority", methods=["GET", "POST"])
     def api_predict_priority():
-        if MODEL_RESULTS is None:
-            return jsonify({"error": "Priority prediction model is not available."}), 503
+        try:
+            if MODEL_RESULTS is None:
+                return jsonify({"error": "Priority prediction model is not available."}), 503
 
-        data = request.get_json(silent=True) or {}
-        if not isinstance(data, dict):
-            return jsonify({"error": "A JSON object is required."}), 400
-        if isinstance(data.get("tasks"), list):
-            try:
-                _validate_task_payload(data["tasks"])
-            except ValueError as error:
-                return jsonify({"error": str(error)}), 400
-            return jsonify(compute_ml_analytics(MODEL_RESULTS, data["tasks"]))
-        if request.method == "GET" and request.args.get("tasks"):
-            return jsonify(compute_ml_analytics(MODEL_RESULTS, []))
-
-        title = str(data.get("title") or "").strip()
-        description = str(data.get("description") or "").strip()
-        list_name = str(data.get("list_name") or "Work").strip() or "Work"
-        if len(title) > MAX_TITLE_LENGTH:
-            return jsonify({"error": "title is too long."}), 400
-        if len(description) > MAX_DESCRIPTION_LENGTH:
-            return jsonify({"error": "description is too long."}), 400
-        if len(list_name) > MAX_CATEGORY_LENGTH:
-            return jsonify({"error": "list_name is too long."}), 400
-
-        raw_minutes = data.get("estimated_minutes", 30)
-        if raw_minutes in (None, ""):
-            estimated_minutes = 30.0
-        elif isinstance(raw_minutes, bool):
-            return jsonify({"error": "Estimated minutes must be a number."}), 400
-        else:
-            try:
-                estimated_minutes = float(raw_minutes)
-            except (TypeError, ValueError):
-                return jsonify({"error": "Estimated minutes must be a number."}), 400
-            if estimated_minutes < 0:
-                return jsonify({"error": "Estimated minutes cannot be negative."}), 400
-
-        if not title and not description:
-            return jsonify({"error": "Enter a task title or description to predict priority."}), 400
-
-        return jsonify(predict_priority(PRIORITY_MODEL, {
-            "title": title,
-            "description": description,
-            "list_name": list_name,
-            "estimated_minutes": estimated_minutes,
-        }))
-
-    @app.route("/api/ml-analytics", methods=["GET", "POST"])
-    def api_ml_analytics():
-        if MODEL_RESULTS is None:
-            return jsonify({"error": "Priority prediction model is not available."}), 503
-
-        if request.method == "POST":
             data = request.get_json(silent=True) or {}
             if not isinstance(data, dict):
                 return jsonify({"error": "A JSON object is required."}), 400
@@ -1740,21 +1771,85 @@ def create_app(config=None):
                 except ValueError as error:
                     return jsonify({"error": str(error)}), 400
                 return jsonify(compute_ml_analytics(MODEL_RESULTS, data["tasks"]))
-            if "tasks" in data:
-                return jsonify({"error": "Tasks must be a list."}), 400
+            if request.method == "GET" and request.args.get("tasks"):
+                return jsonify(compute_ml_analytics(MODEL_RESULTS, []))
 
-        tasks = None
-        if not app.config.get("TESTING"):
-            tasks = _fetch_supabase_tasks()
+            title = str(data.get("title") or "").strip()
+            description = str(data.get("description") or "").strip()
+            list_name = str(data.get("list_name") or "Work").strip() or "Work"
+            if len(title) > MAX_TITLE_LENGTH:
+                return jsonify({"error": "title is too long."}), 400
+            if len(description) > MAX_DESCRIPTION_LENGTH:
+                return jsonify({"error": "description is too long."}), 400
+            if len(list_name) > MAX_CATEGORY_LENGTH:
+                return jsonify({"error": "list_name is too long."}), 400
 
-        if tasks is None:
-            user = current_user()
-            tasks = _fetch_sqlite_tasks(
-                app.config["DATABASE"],
-                user_id=user["id"] if user else None,
-            )
+            raw_minutes = data.get("estimated_minutes", 30)
+            if raw_minutes in (None, ""):
+                estimated_minutes = 30.0
+            elif isinstance(raw_minutes, bool):
+                return jsonify({"error": "Estimated minutes must be a number."}), 400
+            else:
+                try:
+                    estimated_minutes = float(raw_minutes)
+                except (TypeError, ValueError):
+                    return jsonify({"error": "Estimated minutes must be a number."}), 400
+                if estimated_minutes < 0:
+                    return jsonify({"error": "Estimated minutes cannot be negative."}), 400
 
-        return jsonify(compute_ml_analytics(MODEL_RESULTS, tasks))
+            if not title and not description:
+                return jsonify({"error": "Enter a task title or description to predict priority."}), 400
+
+            return jsonify(predict_priority(PRIORITY_MODEL, {
+                "title": title,
+                "description": description,
+                "list_name": list_name,
+                "estimated_minutes": estimated_minutes,
+            }))
+        except Exception as error:
+            traceback.print_exc()
+            return jsonify({"error": str(error), "type": type(error).__name__}), 500
+
+    @app.route("/api/ml-analytics", methods=["GET", "POST"])
+    def api_ml_analytics():
+        try:
+            if MODEL_RESULTS is None:
+                return jsonify({"error": "Priority prediction model is not available."}), 503
+
+            if request.method == "POST":
+                data = request.get_json(silent=True) or {}
+                if not isinstance(data, dict):
+                    return jsonify({"error": "A JSON object is required."}), 400
+                if isinstance(data.get("tasks"), list):
+                    try:
+                        _validate_task_payload(data["tasks"])
+                    except ValueError as error:
+                        return jsonify({"error": str(error)}), 400
+                    return jsonify(compute_ml_analytics(MODEL_RESULTS, data["tasks"]))
+                if "tasks" in data:
+                    return jsonify({"error": "Tasks must be a list."}), 400
+
+            token = _request_bearer_token()
+            verified_user = _verify_supabase_bearer(token) if token else None
+
+            tasks = None
+            if not app.config.get("TESTING"):
+                tasks = _fetch_supabase_tasks(
+                    token=token,
+                    user_id=(verified_user or {}).get("id"),
+                )
+
+            if tasks is None:
+                user = current_user()
+                tasks = _fetch_sqlite_tasks(
+                    app.config["DATABASE"],
+                    user_id=user["id"] if user else None,
+                )
+
+            return jsonify(compute_ml_analytics(MODEL_RESULTS, tasks or []))
+        except Exception as error:
+            traceback.print_exc()
+            return jsonify({"error": str(error), "type": type(error).__name__}), 500
 
     @app.route("/favicon.svg", methods=["GET"])
     def react_favicon():

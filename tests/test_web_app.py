@@ -310,6 +310,144 @@ class LadderWebTests(unittest.TestCase):
         self.assertEqual(analytics["top_urgent_predictions"][0]["id"], "supabase-task-1")
         self.assertEqual(analytics["top_urgent_predictions"][0]["estimated_minutes"], 90)
 
+    def test_ml_analytics_handles_missing_fields_and_iso_timestamps(self):
+        response = self.client.post(
+            "/api/ml-analytics",
+            json={
+                "tasks": [
+                    {
+                        "id": 1,
+                        "title": "Missing values",
+                        "description": None,
+                        "priority": None,
+                        "status": None,
+                        "due_date": None,
+                        "created_at": "",
+                        "estimated_minutes": None,
+                    },
+                    {
+                        "id": 2,
+                        "title": "Zulu timestamp",
+                        "priority": "high",
+                        "due_date": "2026-12-17T10:00:00Z",
+                        "created_at": "2026-12-01T08:30:00+08:00",
+                    },
+                    {
+                        "id": 3,
+                        "title": "Unparseable dates",
+                        "due_date": "not-a-date",
+                        "created_at": 12345,
+                    },
+                ]
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["total_tasks"], 3)
+        self.assertNotIn("error", payload)
+        by_id = {item["id"]: item for item in payload["top_urgent_predictions"]}
+        self.assertEqual(by_id[2]["due_date"], "2026-12-17")
+        self.assertIsNone(by_id[1]["due_date"])
+        self.assertIsNone(by_id[3]["due_date"])
+
+    def test_ml_analytics_returns_empty_defaults_with_zero_tasks(self):
+        response = self.client.get("/api/ml-analytics")
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["total_tasks"], 0)
+        self.assertEqual(payload["avg_confidence"], 0.0)
+        self.assertEqual(payload["top_urgent_predictions"], [])
+        self.assertEqual(
+            payload["predicted_distribution"],
+            {
+                "predicted": {"High": 0, "Medium": 0, "Low": 0},
+                "actual": {"High": 0, "Medium": 0, "Low": 0},
+            },
+        )
+        self.assertEqual(
+            payload["category_priority_matrix"]["Other"],
+            {"High": 0, "Medium": 0, "Low": 0},
+        )
+
+    def test_ml_analytics_ignores_malformed_authorization_headers(self):
+        for header in ("Bearer", "Bearer ", "Basic abc", ""):
+            response = self.client.get(
+                "/api/ml-analytics",
+                headers={"Authorization": header},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()["total_tasks"], 0)
+
+    def test_ml_analytics_wraps_runtime_errors_as_json(self):
+        with patch.object(
+            web_app, "compute_ml_analytics", side_effect=ZeroDivisionError("boom")
+        ), patch.object(web_app.traceback, "print_exc"):
+            response = self.client.post(
+                "/api/ml-analytics", json={"tasks": [{"title": "Task"}]}
+            )
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.get_json(), {"error": "boom", "type": "ZeroDivisionError"}
+        )
+
+    def test_ml_analytics_fetches_supabase_with_vite_env_fallbacks(self):
+        rows = [
+            {
+                "id": 1,
+                "user_id": "user-1",
+                "title": "Mine",
+                "priority": "High",
+                "status": "pending",
+            },
+            {
+                "id": 2,
+                "user_id": "user-2",
+                "title": "Theirs",
+                "priority": "Low",
+                "status": "pending",
+            },
+        ]
+
+        class FakeQuery:
+            def __init__(self, data):
+                self.data = data
+
+            def select(self, *_args):
+                return self
+
+            def execute(self):
+                return SimpleNamespace(data=self.data)
+
+        class FakeClient:
+            def __init__(self, data):
+                self.data = data
+                self.auth = FakeSupabaseAuth({"token-1": ("user-1", "person@example.com")})
+                self.postgrest = SimpleNamespace(auth=lambda _token: None)
+
+            def table(self, _name):
+                return FakeQuery(self.data)
+
+        live_app = create_app({"TESTING": False, "DATABASE": self.db_file.name})
+        live_client = live_app.test_client()
+        with patch.dict(
+            "os.environ",
+            {
+                "VITE_SUPABASE_URL": "https://example.supabase.co",
+                "VITE_SUPABASE_ANON_KEY": "anon-key",
+            },
+        ), patch.object(
+            web_app, "create_client", lambda _url, _key: FakeClient(rows)
+        ):
+            response = live_client.get(
+                "/api/ml-analytics",
+                headers={"Authorization": "Bearer token-1"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["total_tasks"], 1)
+        self.assertEqual(payload["top_urgent_predictions"][0]["title"], "Mine")
+
     def test_lists_and_scheduled_tasks_round_trip(self):
         self.signup()
         defaults = self.client.get("/api/lists").get_json()["lists"]
@@ -537,7 +675,17 @@ class LadderWebTests(unittest.TestCase):
             notebook_results["feature_importances"],
         )
         self.assertEqual(api_result, empty_task_fallback)
-        self.assertEqual(api_result["total_tasks"], len(notebook_results["dataset"]))
+        self.assertEqual(api_result["total_tasks"], 0)
+        self.assertEqual(api_result["avg_confidence"], 0.0)
+        self.assertEqual(api_result["top_urgent_predictions"], [])
+        self.assertEqual(
+            api_result["predicted_distribution"]["predicted"],
+            {"High": 0, "Medium": 0, "Low": 0},
+        )
+        self.assertEqual(
+            api_result["category_breakdown"]["Work"],
+            {"count": 0, "avg_estimated_minutes": 0.0},
+        )
 
         predict_response = self.client.get(
             "/api/predict-priority", json={"tasks": []}

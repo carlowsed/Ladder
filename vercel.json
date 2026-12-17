@@ -3,7 +3,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.py": {
-      "excludeFiles": "{notebooks/**,tests/**,docs/**,.venv/**,task_tracker.db,*.joblib}"
+      "excludeFiles": "{notebooks/**,tests/**,docs/**,.venv/**,task_tracker.db}"
     }
   },
   "rewrites": [
