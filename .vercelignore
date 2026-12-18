@@ -1,6 +1,4 @@
-notebooks/
 *.ipynb
-*.csv
 tests/
 **/__pycache__/
 **/*.pyc
