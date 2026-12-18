@@ -15,7 +15,6 @@ from pathlib import Path
 
 import joblib
 import numpy as np
-import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -42,11 +41,14 @@ def _is_missing(value):
         return True
     if isinstance(value, float) and math.isnan(value):
         return True
-    try:
-        missing = pd.isna(value)
-    except (TypeError, ValueError):
-        return False
-    return bool(missing) if isinstance(missing, (bool, np.bool_)) else False
+    if type(value).__name__ in {"NAType", "NaTType"}:
+        return True
+    if isinstance(value, np.generic):
+        try:
+            return bool(np.isnan(value))
+        except (TypeError, ValueError):
+            return False
+    return False
 
 
 def _to_float(value):
@@ -112,8 +114,6 @@ def _supabase_credentials():
 def _to_records(dataset):
     if dataset is None:
         return []
-    if isinstance(dataset, pd.DataFrame):
-        return dataset.to_dict(orient="records")
     if hasattr(dataset, "to_dict"):
         try:
             return [dict(row) for row in dataset.to_dict(orient="records")]
@@ -158,6 +158,8 @@ def _json_safe(value):
 def load_dataset():
     """Load the notebook's canonical CSV, falling back to Supabase if absent."""
     if DATASET_PATH.exists():
+        import pandas as pd
+
         return pd.read_csv(DATASET_PATH)
 
     try:
@@ -171,6 +173,9 @@ def load_dataset():
             raise RuntimeError("Supabase credentials are not configured.")
         client = create_client(url, key)
         response = client.table("tasks").select("*").execute()
+
+        import pandas as pd
+
         return pd.DataFrame(response.data or [])
     except Exception as error:
         raise RuntimeError(
@@ -229,6 +234,9 @@ def prepare_dataset(dataset):
     priorities = {row["priority"] for row in prepared}
     if not prepared or len(priorities) < 2:
         raise ValueError("The ML dataset must contain at least two priority classes.")
+
+    import pandas as pd
+
     return pd.DataFrame(prepared)
 
 
@@ -541,6 +549,53 @@ def normalize_tasks(tasks):
     return normalized
 
 
+def _predict_sklearn_pipeline(model, feature_records):
+    """Run a fitted sklearn pipeline without requiring pandas at runtime."""
+    preprocessor = model.named_steps["preprocessor"]
+    classifier = model.named_steps["classifier"]
+    texts = [str(row["text"]) for row in feature_records]
+    list_names = np.array(
+        [str(row["list_name"]) for row in feature_records],
+        dtype=object,
+    ).reshape(-1, 1)
+    minutes = np.array(
+        [[float(row["estimated_minutes"])] for row in feature_records],
+        dtype=float,
+    )
+
+    import warnings
+
+    from scipy import sparse
+
+    blocks = []
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message="X does not have valid feature names",
+            category=UserWarning,
+        )
+        for name, transformer, _columns in preprocessor.transformers_:
+            if name == "text_tfidf":
+                block = transformer.transform(texts)
+            elif name == "category_ohe":
+                block = transformer.transform(list_names)
+            elif name == "duration_scaler":
+                block = transformer.transform(minutes)
+            else:
+                raise ValueError(f"Unsupported preprocessor block: {name}")
+            blocks.append(block)
+
+    combined = sparse.hstack(
+        [
+            block if sparse.issparse(block) else sparse.csr_matrix(block)
+            for block in blocks
+        ],
+        format="csr",
+        dtype=np.float64,
+    )
+    return classifier.predict(combined), classifier.predict_proba(combined)
+
+
 def predict_tasks(model, tasks):
     normalized = normalize_tasks(tasks)
     if not normalized:
@@ -549,15 +604,28 @@ def predict_tasks(model, tasks):
             np.array([]),
             np.empty((0, len(getattr(model, "classes_", LABELS)))),
         )
+    feature_records = [
+        {
+            "text": item["text"],
+            "list_name": item["list_name"],
+            "estimated_minutes": item["estimated_minutes"],
+        }
+        for item in normalized
+    ]
+    if (
+        hasattr(model, "named_steps")
+        and "preprocessor" in model.named_steps
+        and "classifier" in model.named_steps
+    ):
+        predictions, probabilities = _predict_sklearn_pipeline(
+            model, feature_records
+        )
+        return normalized, predictions, probabilities
+
+    import pandas as pd
+
     feature_frame = pd.DataFrame(
-        [
-            {
-                "text": item["text"],
-                "list_name": item["list_name"],
-                "estimated_minutes": item["estimated_minutes"],
-            }
-            for item in normalized
-        ],
+        feature_records,
         columns=list(FEATURE_COLUMNS),
     )
     return (

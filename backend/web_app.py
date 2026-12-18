@@ -32,7 +32,6 @@ try:
         load_model as load_saved_model,
         predict_priority,
         predict_tasks,
-        train_and_evaluate,
     )
 except ImportError:  # Supports `python backend/web_app.py`.
     from ml_engine import (
@@ -40,7 +39,6 @@ except ImportError:  # Supports `python backend/web_app.py`.
         load_model as load_saved_model,
         predict_priority,
         predict_tasks,
-        train_and_evaluate,
     )
 
 try:
