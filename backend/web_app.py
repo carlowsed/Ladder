@@ -307,11 +307,17 @@ def _validate_task_fields(title, description, priority, category, deadline):
 
 def _fetch_supabase_tasks(token=None, user_id=None):
     """Fetch tasks from Supabase, tolerating missing credentials or bad tokens."""
+    if not user_id:
+        return None
     client = _get_supabase_client(token=token)
     if client is None:
         return None
     try:
-        resp = client.table("tasks").select("*").execute()
+        query = client.table("tasks").select("*")
+        filter_owner = getattr(query, "eq", None)
+        if callable(filter_owner):
+            query = filter_owner("user_id", user_id)
+        resp = query.execute()
     except Exception:
         return None
     rows = getattr(resp, "data", None) if resp is not None else None
@@ -323,7 +329,7 @@ def _fetch_supabase_tasks(token=None, user_id=None):
         records = [dict(row) for row in rows]
     except (TypeError, ValueError):
         return None
-    if user_id and any("user_id" in row for row in records):
+    if any("user_id" in row for row in records):
         return [
             row for row in records
             if str(row.get("user_id")) == str(user_id)
@@ -332,6 +338,8 @@ def _fetch_supabase_tasks(token=None, user_id=None):
 
 
 def _fetch_sqlite_tasks(database, user_id=None):
+    if user_id is None:
+        return []
     try:
         conn = get_db(database)
     except sqlite3.Error:
@@ -1837,10 +1845,10 @@ def create_app(config=None):
             verified_user = _verify_supabase_bearer(token) if token else None
 
             tasks = None
-            if not app.config.get("TESTING"):
+            if verified_user and verified_user.get("id"):
                 tasks = _fetch_supabase_tasks(
                     token=token,
-                    user_id=(verified_user or {}).get("id"),
+                    user_id=verified_user["id"],
                 )
 
             if tasks is None:

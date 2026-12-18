@@ -263,8 +263,11 @@ export async function sendNotificationDigests({ email, tasks, weeklyGoal }) {
 }
 
 export async function getTasks() {
-  return withSupabaseFallback(async () => {
-    const { data, error } = await supabase.from("tasks").select("*").order("deadline");
+  return withSupabaseFallback(async session => {
+    const { data, error } = await supabase.from("tasks")
+      .select("*")
+      .eq("user_id", session.user.id)
+      .order("deadline");
     if (error) throw error;
     return (data || []).map(fromSupabaseTask);
   }, async () => {
@@ -288,6 +291,7 @@ export async function repairSeededTaskRows(tasks, canonicalTasks) {
     const { data, error } = await supabase.from("tasks")
       .update(toSupabaseTask(source))
       .eq("id", task.id)
+      .eq("user_id", session.user.id)
       .select("*")
       .single();
     if (error) throw new ApiError(error.message, error.status || 0);
@@ -297,12 +301,14 @@ export async function repairSeededTaskRows(tasks, canonicalTasks) {
 }
 
 export async function getTaskLists() {
-  return withSupabaseFallback(async () => {
-    const { data, error } = await supabase.from("tasks").select("category");
+  return withSupabaseFallback(async session => {
+    const { data, error } = await supabase.from("tasks")
+      .select("category")
+      .eq("user_id", session.user.id);
     if (error) throw error;
     let savedCategories = [];
     try {
-      savedCategories = JSON.parse(localStorage.getItem(`ladder.supabaseCategories.${(await getSupabaseSession()).user.id}`) || "[]");
+      savedCategories = JSON.parse(localStorage.getItem(`ladder.supabaseCategories.${session.user.id}`) || "[]");
     } catch {
       savedCategories = [];
     }
@@ -328,7 +334,10 @@ export async function createTaskList(name) {
 export async function updateTaskList(listId, name) {
   const session = await getSupabaseSession();
   if (session) {
-    const { error } = await supabase.from("tasks").update({ category: name }).eq("category", listId);
+    const { error } = await supabase.from("tasks")
+      .update({ category: name })
+      .eq("category", listId)
+      .eq("user_id", session.user.id);
     if (error) throw new ApiError(error.message, error.status || 0);
     const key = `ladder.supabaseCategories.${session.user.id}`;
     const current = JSON.parse(localStorage.getItem(key) || "[]");
@@ -356,7 +365,10 @@ export async function removeTaskList(listId) {
 export async function createTask(task) {
   return withSupabaseFallback(async session => {
     const { data, error } = await supabase.from("tasks")
-      .insert(toSupabaseTask(task, session.user.id, { insert: true }))
+      .insert({
+        ...toSupabaseTask(task, session.user.id, { insert: true }),
+        user_id: session.user.id
+      })
       .select("*")
       .single();
     if (error) throw error;
@@ -371,10 +383,11 @@ export async function createTask(task) {
 }
 
 export async function updateTask(taskId, changes) {
-  return withSupabaseFallback(async () => {
+  return withSupabaseFallback(async session => {
     const { data, error } = await supabase.from("tasks")
       .update(toSupabaseTask(changes))
       .eq("id", taskId)
+      .eq("user_id", session.user.id)
       .select("*")
       .single();
     if (error) throw error;
@@ -389,8 +402,11 @@ export async function updateTask(taskId, changes) {
 }
 
 export async function removeTask(taskId) {
-  return withSupabaseFallback(async () => {
-    const { error } = await supabase.from("tasks").delete().eq("id", taskId);
+  return withSupabaseFallback(async session => {
+    const { error } = await supabase.from("tasks")
+      .delete()
+      .eq("id", taskId)
+      .eq("user_id", session.user.id);
     if (error) throw error;
     return { ok: true };
   }, () => request(`/api/tasks/${encodeURIComponent(taskId)}`, { method: "DELETE" }));
