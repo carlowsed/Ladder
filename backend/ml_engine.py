@@ -2,9 +2,10 @@
 
 The notebook trains a real scikit-learn ``Pipeline`` (TF-IDF text features,
 one-hot encoded list names, and a scaled duration feature feeding a balanced
-Random Forest) and exports the fitted pipeline to ``backend/model.joblib``.
-The Flask API loads that saved pipeline (plus its evaluation metadata) once at
-module import and reuses it for inference instead of retraining per request.
+Random Forest) and exports the fitted pipeline to ``backend/model.onnx`` plus
+its evaluation metadata to ``backend/model_metadata.json``. The Flask API loads
+that saved ONNX model with ONNX Runtime once at module import and reuses it for
+inference instead of retraining per request.
 """
 
 import json
@@ -13,22 +14,17 @@ import os
 from datetime import date, datetime
 from pathlib import Path
 
-import joblib
 import numpy as np
-from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
-from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
 DATASET_PATH = PROJECT_ROOT / "notebooks" / "ladder_tasks_dataset.csv"
-MODEL_PATH = BASE_DIR / "model.joblib"
+MODEL_PATH = BASE_DIR / "model.onnx"
+MODEL_JOBLIB_PATH = BASE_DIR / "model.joblib"
 MODEL_METADATA_PATH = BASE_DIR / "model_metadata.json"
+ONNX_INPUT_NAMES = ("text", "list_name", "estimated_minutes")
+ONNX_OUTPUT_NAMES = ("label", "probabilities")
 LABELS = ("Low", "Medium", "High")
 FEATURE_COLUMNS = ("text", "list_name", "estimated_minutes")
 CATEGORY_GROUPS = ("Study", "Work", "Personal", "Other")
@@ -316,6 +312,12 @@ def dataset_task_records(dataset=None):
 
 def build_pipeline():
     """Construct the notebook's real scikit-learn priority pipeline."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
     preprocessor = ColumnTransformer(
         transformers=[
             ("text_tfidf", TfidfVectorizer(), "text"),
@@ -340,6 +342,17 @@ def build_pipeline():
 
 def train_and_evaluate(dataset=None):
     """Train the sklearn pipeline on a stratified split and return real metrics."""
+    from sklearn.metrics import (
+        accuracy_score,
+        classification_report,
+        confusion_matrix,
+    )
+    from sklearn.model_selection import (
+        StratifiedKFold,
+        cross_val_score,
+        train_test_split,
+    )
+
     frame = prepare_dataset(load_dataset() if dataset is None else dataset)
     features = frame[list(FEATURE_COLUMNS)]
     labels = frame["priority"]
@@ -404,13 +417,29 @@ def train_and_evaluate(dataset=None):
     }
 
 
+def _pipeline_details(pipeline):
+    if hasattr(pipeline, "named_steps"):
+        classifier = pipeline.named_steps.get("classifier", pipeline)
+    else:
+        classifier = getattr(pipeline, "_final_estimator", pipeline)
+    classes = getattr(
+        pipeline,
+        "classes_",
+        getattr(classifier, "classes_", LABELS),
+    )
+    return type(classifier).__name__, [str(label) for label in classes]
+
+
 def _evaluation_metadata(results):
+    model_type, classes = _pipeline_details(results.get("pipeline"))
     return {
         "accuracy": float(results["accuracy"]),
         "classification_report": _json_safe(results["classification_report"]),
         "confusion_matrix": _json_safe(results["confusion_matrix"]),
         "feature_importances": _json_safe(results["feature_importances"]),
         "cv_scores": _json_safe(results["cv_scores"]),
+        "model_type": model_type,
+        "classes": classes,
     }
 
 
@@ -428,15 +457,134 @@ def save_evaluation_metadata(results, metadata_path=MODEL_METADATA_PATH):
 _MODEL_CACHE = None
 
 
-def save_model(results, model_path=MODEL_PATH, metadata_path=MODEL_METADATA_PATH):
-    """Export the fitted pipeline with joblib and save its evaluation metadata."""
+def _feature_records_from_input(dataset):
+    if hasattr(dataset, "to_dict"):
+        try:
+            return [dict(row) for row in dataset.to_dict(orient="records")]
+        except (TypeError, ValueError):
+            pass
+    return [dict(row) for row in dataset]
+
+
+class OnnxPriorityModel:
+    """Small ONNX Runtime wrapper exposing predict/predict_proba like sklearn."""
+
+    def __init__(self, model_path=MODEL_PATH, classes=LABELS):
+        import onnxruntime as ort
+
+        self.model_path = str(model_path)
+        self._session = ort.InferenceSession(
+            self.model_path, providers=["CPUExecutionProvider"]
+        )
+        self.classes_ = np.array([str(label) for label in classes], dtype=object)
+        available_inputs = {item.name for item in self._session.get_inputs()}
+        missing = [
+            name for name in ONNX_INPUT_NAMES if name not in available_inputs
+        ]
+        if missing:
+            raise ValueError(
+                "ONNX model is missing required inputs: " + ", ".join(missing)
+            )
+        available_outputs = {item.name for item in self._session.get_outputs()}
+        missing_outputs = [
+            name for name in ONNX_OUTPUT_NAMES if name not in available_outputs
+        ]
+        if missing_outputs:
+            raise ValueError(
+                "ONNX model is missing required outputs: "
+                + ", ".join(missing_outputs)
+            )
+
+    def predict_records(self, feature_records):
+        if not feature_records:
+            return (
+                np.array([], dtype=object),
+                np.empty((0, len(self.classes_)), dtype=float),
+            )
+        feed = {
+            "text": np.asarray(
+                [[str(row["text"])] for row in feature_records],
+                dtype=object,
+            ),
+            "list_name": np.asarray(
+                [[str(row["list_name"])] for row in feature_records],
+                dtype=object,
+            ),
+            "estimated_minutes": np.asarray(
+                [[float(row["estimated_minutes"])] for row in feature_records],
+                dtype=np.float64,
+            ),
+        }
+        labels, probabilities = self._session.run(
+            list(ONNX_OUTPUT_NAMES),
+            feed,
+        )
+        return (
+            np.array([str(label) for label in labels], dtype=object),
+            np.asarray(probabilities, dtype=float),
+        )
+
+    def predict(self, dataset):
+        predictions, _ = self.predict_records(
+            _feature_records_from_input(dataset)
+        )
+        return predictions
+
+    def predict_proba(self, dataset):
+        _, probabilities = self.predict_records(
+            _feature_records_from_input(dataset)
+        )
+        return probabilities
+
+
+def save_onnx_model(
+    results,
+    model_path=MODEL_PATH,
+    metadata_path=MODEL_METADATA_PATH,
+):
+    """Convert the fitted sklearn pipeline to ONNX and save evaluation metadata."""
     global _MODEL_CACHE
+    from skl2onnx import convert_sklearn
+    from skl2onnx.common.data_types import (
+        DoubleTensorType,
+        StringTensorType,
+    )
+
+    pipeline = results["pipeline"]
+    classifier = (
+        pipeline.named_steps.get("classifier", pipeline)
+        if hasattr(pipeline, "named_steps")
+        else pipeline
+    )
+    onnx_model = convert_sklearn(
+        pipeline,
+        initial_types=[
+            ("text", StringTensorType([None, 1])),
+            ("list_name", StringTensorType([None, 1])),
+            ("estimated_minutes", DoubleTensorType([None, 1])),
+        ],
+        target_opset=17,
+        options={id(classifier): {"zipmap": False}},
+    )
     model_file = Path(model_path)
     model_file.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(results["pipeline"], model_file)
+    model_file.write_bytes(onnx_model.SerializeToString())
     save_evaluation_metadata(results, metadata_path)
     _MODEL_CACHE = None
     return model_file
+
+
+def save_model(
+    results,
+    model_path=MODEL_PATH,
+    metadata_path=MODEL_METADATA_PATH,
+):
+    """Backward-compatible alias for exporting the deployable ONNX model."""
+    return save_onnx_model(
+        results,
+        model_path=model_path,
+        metadata_path=metadata_path,
+    )
 
 
 def load_model(
@@ -444,12 +592,13 @@ def load_model(
     metadata_path=MODEL_METADATA_PATH,
     use_cache=True,
 ):
-    """Load the exported pipeline and metrics, caching the bundle in memory."""
+    """Load the exported ONNX model and metrics, caching the bundle in memory."""
     global _MODEL_CACHE
     if use_cache and _MODEL_CACHE is not None:
         return _MODEL_CACHE
-    pipeline = joblib.load(model_path)
     metadata = json.loads(Path(metadata_path).read_text(encoding="utf-8"))
+    classes = metadata.get("classes") or list(LABELS)
+    pipeline = OnnxPriorityModel(model_path, classes=classes)
     results = dict(metadata)
     results["pipeline"] = pipeline
     if use_cache:
@@ -612,6 +761,9 @@ def predict_tasks(model, tasks):
         }
         for item in normalized
     ]
+    if isinstance(model, OnnxPriorityModel):
+        predictions, probabilities = model.predict_records(feature_records)
+        return normalized, predictions, probabilities
     if (
         hasattr(model, "named_steps")
         and "preprocessor" in model.named_steps
@@ -731,10 +883,13 @@ def analytics(model_results, raw_tasks=None):
         }
         for name, stats in category_stats.items()
     }
-    if hasattr(model, "named_steps"):
-        classifier = model.named_steps.get("classifier", model)
-    else:
-        classifier = getattr(model, "_final_estimator", model)
+    model_type = model_results.get("model_type")
+    if not model_type:
+        if hasattr(model, "named_steps"):
+            classifier = model.named_steps.get("classifier", model)
+        else:
+            classifier = getattr(model, "_final_estimator", model)
+        model_type = type(classifier).__name__
     accuracy = model_results.get("accuracy") or 0.0
     cv_scores = model_results.get("cv_scores")
     if cv_scores is None:
@@ -742,7 +897,7 @@ def analytics(model_results, raw_tasks=None):
     return {
         "data_source": data_source,
         "model_info": {
-            "model_type": type(classifier).__name__,
+            "model_type": model_type,
             "features": list(FEATURE_COLUMNS),
             "test_accuracy": f"{float(accuracy):.1%}",
             "classification_report": model_results.get("classification_report") or {},

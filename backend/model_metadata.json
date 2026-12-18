@@ -1494,5 +1494,11 @@
     0.8,
     1.0,
     0.7777777777777778
+  ],
+  "model_type": "RandomForestClassifier",
+  "classes": [
+    "High",
+    "Low",
+    "Medium"
   ]
 }

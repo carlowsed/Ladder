@@ -1,9 +1,14 @@
 -r requirements.txt
 
-# Notebook, plotting, Jupyter, and test-only dependencies.
+# Notebook, training/export, plotting, and test-only dependencies.
 pandas==3.1.2
 matplotlib==3.11.2
 seaborn==0.13.2
+scikit-learn==1.10.0
+scipy==1.18.1
+joblib==1.6.0
+skl2onnx==1.21.0
+onnx==1.23.2
 ipykernel==7.4.0
 ipython==9.19.1
 jupyter==1.1.1

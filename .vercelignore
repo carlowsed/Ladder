@@ -11,6 +11,7 @@ docs/
 .pytest_cache/
 node_modules/
 backend/test_*.py
+*.joblib
 task_tracker.db
 *.db
 .env
