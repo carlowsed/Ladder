@@ -2,9 +2,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/index.py": {
-      "excludeFiles": "{notebooks/**,tests/**,docs/**,.venv/**,.agents/**,.rules/**,.vscode/**,.pytest_cache/**,node_modules/**,src/**,public/**,dist/**,**/__pycache__/**,**/*.pyc,backend/test_*.py,*.md,package*.json,vite.config.js,index.html,jsconfig.json,components.json,task_tracker.db,.env}"
-    }
+    "api/index.py": {}
   },
   "rewrites": [
     {
