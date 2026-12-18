@@ -29,6 +29,7 @@ except ImportError:  # pragma: no cover - supabase is optional for SQLite-only u
 try:
     from .ml_engine import (
         analytics as compute_ml_analytics,
+        load_model as load_saved_model,
         predict_priority,
         predict_tasks,
         train_and_evaluate,
@@ -36,6 +37,7 @@ try:
 except ImportError:  # Supports `python backend/web_app.py`.
     from ml_engine import (
         analytics as compute_ml_analytics,
+        load_model as load_saved_model,
         predict_priority,
         predict_tasks,
         train_and_evaluate,
@@ -361,10 +363,14 @@ def _fetch_sqlite_tasks(database, user_id=None):
 
 
 try:
-    MODEL_RESULTS = train_and_evaluate()
+    # Load the pipeline exported by the notebook once at module import.
+    MODEL_RESULTS = load_saved_model()
     PRIORITY_MODEL = MODEL_RESULTS["pipeline"]
 except Exception as error:
-    print(f"Could not train the shared priority model: {error}")
+    print(
+        "Could not load the saved priority model "
+        f"(run notebooks/task_priority_pipeline.ipynb to export it): {error}"
+    )
     MODEL_RESULTS = None
     PRIORITY_MODEL = None
 

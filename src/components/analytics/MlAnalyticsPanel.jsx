@@ -141,7 +141,7 @@ export default function MlAnalyticsPanel({ analytics, loading, error, onRetry })
         <div className="woblo-frame-header">
           <div>
             <div className="woblo-frame-title">ML Priority &amp; Task Analytics</div>
-            <div className="woblo-frame-desc">Running Random Forest evaluation across workspace tasks...</div>
+            <div className="woblo-frame-desc">Loading the saved Random Forest model and workspace tasks...</div>
           </div>
           <BrainCircuit size={16} className="woblo-frame-icon" />
         </div>
@@ -178,7 +178,11 @@ export default function MlAnalyticsPanel({ analytics, loading, error, onRetry })
     top_urgent_predictions: topUrgent = []
   } = analytics;
 
-  const accuracyNumeric = parseFloat(String(modelInfo.test_accuracy || "93.3").replace("%", "")) || 93.3;
+  const accuracyNumeric = parseFloat(String(modelInfo.test_accuracy || "0").replace("%", "")) || 0;
+  const dataSourceLabel =
+    analytics.data_source === "live_tasks"
+      ? "Live workspace tasks"
+      : "Notebook evaluation CSV";
 
   const chartSeries = buildPriorityChartData(analytics);
   const heatmapValues = CATEGORY_ORDER.map(category =>
@@ -288,7 +292,7 @@ export default function MlAnalyticsPanel({ analytics, loading, error, onRetry })
           <div>
             <div className="woblo-frame-title">AI Model Insights &amp; Top Urgent Tasks</div>
             <div className="woblo-frame-desc">
-              {modelInfo.model_type || "RandomForestClassifier"} · {(modelInfo.features || []).join(", ")}
+              {modelInfo.model_type || "Classifier"} · {(modelInfo.features || []).join(", ")} · {dataSourceLabel}
             </div>
           </div>
           <span className="woblo-status-pill">

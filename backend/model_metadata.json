@@ -1,0 +1,1498 @@
+{
+  "accuracy": 0.8333333333333334,
+  "classification_report": {
+    "Low": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 4.0
+    },
+    "Medium": {
+      "precision": 0.6666666666666666,
+      "recall": 1.0,
+      "f1-score": 0.8,
+      "support": 4.0
+    },
+    "High": {
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1-score": 0.6666666666666666,
+      "support": 4.0
+    },
+    "accuracy": 0.8333333333333334,
+    "macro avg": {
+      "precision": 0.8888888888888888,
+      "recall": 0.8333333333333334,
+      "f1-score": 0.8222222222222223,
+      "support": 12.0
+    },
+    "weighted avg": {
+      "precision": 0.8888888888888888,
+      "recall": 0.8333333333333334,
+      "f1-score": 0.8222222222222223,
+      "support": 12.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      4,
+      0,
+      0
+    ],
+    [
+      0,
+      4,
+      0
+    ],
+    [
+      0,
+      2,
+      2
+    ]
+  ],
+  "feature_importances": [
+    {
+      "feature": "duration_scaler__estimated_minutes",
+      "importance": 0.22722638267315837
+    },
+    {
+      "feature": "text_tfidf__exam",
+      "importance": 0.023516880722221408
+    },
+    {
+      "feature": "text_tfidf__final",
+      "importance": 0.023489522185163404
+    },
+    {
+      "feature": "text_tfidf__and",
+      "importance": 0.02097258810924054
+    },
+    {
+      "feature": "category_ohe__list_name_Other",
+      "importance": 0.01705839932376372
+    },
+    {
+      "feature": "text_tfidf__for",
+      "importance": 0.016087482342831097
+    },
+    {
+      "feature": "text_tfidf__on",
+      "importance": 0.0135390912256218
+    },
+    {
+      "feature": "text_tfidf__to",
+      "importance": 0.011856038109274077
+    },
+    {
+      "feature": "text_tfidf__production",
+      "importance": 0.008790915062702517
+    },
+    {
+      "feature": "text_tfidf__clean",
+      "importance": 0.008264026592749902
+    },
+    {
+      "feature": "text_tfidf__before",
+      "importance": 0.00819262985777548
+    },
+    {
+      "feature": "text_tfidf__reading",
+      "importance": 0.007816547434432716
+    },
+    {
+      "feature": "text_tfidf__week",
+      "importance": 0.007636939436565885
+    },
+    {
+      "feature": "text_tfidf__submission",
+      "importance": 0.007450142127746085
+    },
+    {
+      "feature": "category_ohe__list_name_Study",
+      "importance": 0.007375973521580096
+    },
+    {
+      "feature": "text_tfidf__defense",
+      "importance": 0.006665401425506728
+    },
+    {
+      "feature": "text_tfidf__systems",
+      "importance": 0.0065343399971926645
+    },
+    {
+      "feature": "category_ohe__list_name_Work",
+      "importance": 0.00647664777920383
+    },
+    {
+      "feature": "category_ohe__list_name_Personal",
+      "importance": 0.006306680424146315
+    },
+    {
+      "feature": "text_tfidf__prep",
+      "importance": 0.006167020025868488
+    },
+    {
+      "feature": "text_tfidf__build",
+      "importance": 0.006085045449951348
+    },
+    {
+      "feature": "text_tfidf__optional",
+      "importance": 0.005635058854089929
+    },
+    {
+      "feature": "text_tfidf__appointment",
+      "importance": 0.0051530740698772035
+    },
+    {
+      "feature": "text_tfidf__study",
+      "importance": 0.005076598304754643
+    },
+    {
+      "feature": "text_tfidf__unused",
+      "importance": 0.004439668741930429
+    },
+    {
+      "feature": "text_tfidf__database",
+      "importance": 0.004315100225053434
+    },
+    {
+      "feature": "text_tfidf__react",
+      "importance": 0.00428056710203311
+    },
+    {
+      "feature": "text_tfidf__programming",
+      "importance": 0.004175988236780923
+    },
+    {
+      "feature": "text_tfidf__grid",
+      "importance": 0.004068732182063926
+    },
+    {
+      "feature": "text_tfidf__math",
+      "importance": 0.0037105806193906293
+    },
+    {
+      "feature": "text_tfidf__emergency",
+      "importance": 0.0035865293512319773
+    },
+    {
+      "feature": "text_tfidf__broken",
+      "importance": 0.003358156851434819
+    },
+    {
+      "feature": "text_tfidf__annual",
+      "importance": 0.0032741384209973466
+    },
+    {
+      "feature": "text_tfidf__animation",
+      "importance": 0.0032733771783442778
+    },
+    {
+      "feature": "text_tfidf__prepare",
+      "importance": 0.0032468058356771496
+    },
+    {
+      "feature": "text_tfidf__pay",
+      "importance": 0.0032297220034037868
+    },
+    {
+      "feature": "text_tfidf__endpoint",
+      "importance": 0.003155146223161504
+    },
+    {
+      "feature": "text_tfidf__renew",
+      "importance": 0.0031540497287916207
+    },
+    {
+      "feature": "text_tfidf__extra",
+      "importance": 0.003107686398981793
+    },
+    {
+      "feature": "text_tfidf__5km",
+      "importance": 0.0030594945463963785
+    },
+    {
+      "feature": "text_tfidf__homework",
+      "importance": 0.0030384557851565242
+    },
+    {
+      "feature": "text_tfidf__succulents",
+      "importance": 0.0030073167320813815
+    },
+    {
+      "feature": "text_tfidf__engineering",
+      "importance": 0.002979770928059772
+    },
+    {
+      "feature": "text_tfidf__migration",
+      "importance": 0.0029713717001462613
+    },
+    {
+      "feature": "text_tfidf__structures",
+      "importance": 0.0029519638578041018
+    },
+    {
+      "feature": "text_tfidf__semi",
+      "importance": 0.0029446077711422973
+    },
+    {
+      "feature": "text_tfidf__export",
+      "importance": 0.0029247332973296094
+    },
+    {
+      "feature": "text_tfidf__mechanical",
+      "importance": 0.0029225066067136945
+    },
+    {
+      "feature": "text_tfidf__refresh",
+      "importance": 0.0029053926768531925
+    },
+    {
+      "feature": "text_tfidf__in",
+      "importance": 0.0028761339430004324
+    },
+    {
+      "feature": "text_tfidf__tire",
+      "importance": 0.002859297214141172
+    },
+    {
+      "feature": "text_tfidf__prototype",
+      "importance": 0.002844058705826516
+    },
+    {
+      "feature": "text_tfidf__desk",
+      "importance": 0.0028039361525758455
+    },
+    {
+      "feature": "text_tfidf__group",
+      "importance": 0.00278278609201191
+    },
+    {
+      "feature": "text_tfidf__coding",
+      "importance": 0.0027640844403955993
+    },
+    {
+      "feature": "text_tfidf__plan",
+      "importance": 0.002738803547484571
+    },
+    {
+      "feature": "text_tfidf__review",
+      "importance": 0.002697719860685514
+    },
+    {
+      "feature": "text_tfidf__format",
+      "importance": 0.0026931487955832766
+    },
+    {
+      "feature": "text_tfidf__fan",
+      "importance": 0.0026909243958586826
+    },
+    {
+      "feature": "text_tfidf__series",
+      "importance": 0.0026794825998185568
+    },
+    {
+      "feature": "text_tfidf__pigeonhole",
+      "importance": 0.002624462370939779
+    },
+    {
+      "feature": "text_tfidf__ids",
+      "importance": 0.0026164277456631156
+    },
+    {
+      "feature": "text_tfidf__tuition",
+      "importance": 0.002609994376629536
+    },
+    {
+      "feature": "text_tfidf__layout",
+      "importance": 0.002605577771402259
+    },
+    {
+      "feature": "text_tfidf__slides",
+      "importance": 0.002604704743752232
+    },
+    {
+      "feature": "text_tfidf__library",
+      "importance": 0.0025936832564313183
+    },
+    {
+      "feature": "text_tfidf__principle",
+      "importance": 0.002587112513310916
+    },
+    {
+      "feature": "text_tfidf__online",
+      "importance": 0.002559024284626064
+    },
+    {
+      "feature": "text_tfidf__learning",
+      "importance": 0.002518221696491201
+    },
+    {
+      "feature": "text_tfidf__ec2",
+      "importance": 0.0025180138733767467
+    },
+    {
+      "feature": "text_tfidf__indexes",
+      "importance": 0.002508938092527321
+    },
+    {
+      "feature": "text_tfidf__case",
+      "importance": 0.0024998179688201865
+    },
+    {
+      "feature": "text_tfidf__off",
+      "importance": 0.0024869243393279843
+    },
+    {
+      "feature": "text_tfidf__software",
+      "importance": 0.0024725258048517336
+    },
+    {
+      "feature": "text_tfidf__packets",
+      "importance": 0.00247246199611568
+    },
+    {
+      "feature": "text_tfidf__hooks",
+      "importance": 0.0024277103122003637
+    },
+    {
+      "feature": "text_tfidf__watchlist",
+      "importance": 0.0024239696711821994
+    },
+    {
+      "feature": "text_tfidf__console",
+      "importance": 0.0023745423280248186
+    },
+    {
+      "feature": "text_tfidf__leak",
+      "importance": 0.0023719781286455762
+    },
+    {
+      "feature": "text_tfidf__book",
+      "importance": 0.002369847473953721
+    },
+    {
+      "feature": "text_tfidf__passport",
+      "importance": 0.0023305924614897082
+    },
+    {
+      "feature": "text_tfidf__dust",
+      "importance": 0.0023260752655223744
+    },
+    {
+      "feature": "text_tfidf__output",
+      "importance": 0.002325952234845452
+    },
+    {
+      "feature": "text_tfidf__from",
+      "importance": 0.0023198810617853743
+    },
+    {
+      "feature": "text_tfidf__parts",
+      "importance": 0.002313538979462821
+    },
+    {
+      "feature": "text_tfidf__server",
+      "importance": 0.002277403751140496
+    },
+    {
+      "feature": "text_tfidf__scheduled",
+      "importance": 0.00226839560710936
+    },
+    {
+      "feature": "text_tfidf__css",
+      "importance": 0.0022518962316835783
+    },
+    {
+      "feature": "text_tfidf__client",
+      "importance": 0.002243160564836961
+    },
+    {
+      "feature": "text_tfidf__path",
+      "importance": 0.0022426856876743596
+    },
+    {
+      "feature": "text_tfidf__lab",
+      "importance": 0.002241185056355486
+    },
+    {
+      "feature": "text_tfidf__list",
+      "importance": 0.002225412681299071
+    },
+    {
+      "feature": "text_tfidf__catch",
+      "importance": 0.002220202838485323
+    },
+    {
+      "feature": "text_tfidf__gather",
+      "importance": 0.002219758728708511
+    },
+    {
+      "feature": "text_tfidf__dynamic",
+      "importance": 0.0022103355137394302
+    },
+    {
+      "feature": "text_tfidf__monthly",
+      "importance": 0.0022022047686095884
+    },
+    {
+      "feature": "text_tfidf__keynote",
+      "importance": 0.0022008367555873378
+    },
+    {
+      "feature": "text_tfidf__resolve",
+      "importance": 0.002194963613393134
+    },
+    {
+      "feature": "text_tfidf__backup",
+      "importance": 0.0021849283095628272
+    },
+    {
+      "feature": "text_tfidf__rename",
+      "importance": 0.002175117562960896
+    },
+    {
+      "feature": "text_tfidf__out",
+      "importance": 0.0021740642646280255
+    },
+    {
+      "feature": "text_tfidf__water",
+      "importance": 0.002163935615500483
+    },
+    {
+      "feature": "text_tfidf__permit",
+      "importance": 0.002139886786323669
+    },
+    {
+      "feature": "text_tfidf__sql",
+      "importance": 0.002133659615119697
+    },
+    {
+      "feature": "text_tfidf__human",
+      "importance": 0.002091264139437293
+    },
+    {
+      "feature": "text_tfidf__srs",
+      "importance": 0.002069994232555638
+    },
+    {
+      "feature": "text_tfidf__plants",
+      "importance": 0.0020631289350165594
+    },
+    {
+      "feature": "text_tfidf__save",
+      "importance": 0.002061106924078376
+    },
+    {
+      "feature": "text_tfidf__discard",
+      "importance": 0.0020603765906431456
+    },
+    {
+      "feature": "text_tfidf__hash",
+      "importance": 0.002058864624854879
+    },
+    {
+      "feature": "text_tfidf__usb",
+      "importance": 0.0020509489755816397
+    },
+    {
+      "feature": "text_tfidf__17",
+      "importance": 0.0020434255923516605
+    },
+    {
+      "feature": "text_tfidf__cleaning",
+      "importance": 0.0020427181239204223
+    },
+    {
+      "feature": "text_tfidf__easy",
+      "importance": 0.002028202138652572
+    },
+    {
+      "feature": "text_tfidf__requirements",
+      "importance": 0.002000495649209246
+    },
+    {
+      "feature": "text_tfidf__balance",
+      "importance": 0.0019940213125249815
+    },
+    {
+      "feature": "text_tfidf__sort",
+      "importance": 0.001987390913293294
+    },
+    {
+      "feature": "text_tfidf__interaction",
+      "importance": 0.001984174312342986
+    },
+    {
+      "feature": "text_tfidf__rollback",
+      "importance": 0.0019729289994116174
+    },
+    {
+      "feature": "text_tfidf__balcony",
+      "importance": 0.001966115682955891
+    },
+    {
+      "feature": "text_tfidf__dental",
+      "importance": 0.0019647381683933368
+    },
+    {
+      "feature": "text_tfidf__laptop",
+      "importance": 0.001962267938209789
+    },
+    {
+      "feature": "text_tfidf__weekly",
+      "importance": 0.0019373089167967416
+    },
+    {
+      "feature": "text_tfidf__old",
+      "importance": 0.0019372512443928034
+    },
+    {
+      "feature": "text_tfidf__time",
+      "importance": 0.0019321284202332622
+    },
+    {
+      "feature": "text_tfidf__hotfix",
+      "importance": 0.0019275095320168468
+    },
+    {
+      "feature": "text_tfidf__look",
+      "importance": 0.001925432059073972
+    },
+    {
+      "feature": "text_tfidf__payments",
+      "importance": 0.001916642289250222
+    },
+    {
+      "feature": "text_tfidf__heatmap",
+      "importance": 0.0019086944969943906
+    },
+    {
+      "feature": "text_tfidf__algorithms",
+      "importance": 0.0018975223061628544
+    },
+    {
+      "feature": "text_tfidf__users",
+      "importance": 0.0018836077103573687
+    },
+    {
+      "feature": "text_tfidf__000km",
+      "importance": 0.001882326088609427
+    },
+    {
+      "feature": "text_tfidf__present",
+      "importance": 0.0018804050733897304
+    },
+    {
+      "feature": "text_tfidf__electricity",
+      "importance": 0.0018667219559351802
+    },
+    {
+      "feature": "text_tfidf__utility",
+      "importance": 0.001861946265796179
+    },
+    {
+      "feature": "text_tfidf__background",
+      "importance": 0.001859748246529775
+    },
+    {
+      "feature": "text_tfidf__component",
+      "importance": 0.0018581019786205208
+    },
+    {
+      "feature": "text_tfidf__temps",
+      "importance": 0.0018550554349082368
+    },
+    {
+      "feature": "text_tfidf__braided",
+      "importance": 0.0018434615645102782
+    },
+    {
+      "feature": "text_tfidf__computer",
+      "importance": 0.0018381051053791516
+    },
+    {
+      "feature": "text_tfidf__category",
+      "importance": 0.0018345803768398414
+    },
+    {
+      "feature": "text_tfidf__architecture",
+      "importance": 0.0018320817434766953
+    },
+    {
+      "feature": "text_tfidf__cpu",
+      "importance": 0.001831842208462115
+    },
+    {
+      "feature": "text_tfidf__cutoff",
+      "importance": 0.0018270964869830939
+    },
+    {
+      "feature": "text_tfidf__blog",
+      "importance": 0.0018257162193507875
+    },
+    {
+      "feature": "text_tfidf__crash",
+      "importance": 0.0018193319498760777
+    },
+    {
+      "feature": "text_tfidf__practice",
+      "importance": 0.0018193063069886644
+    },
+    {
+      "feature": "text_tfidf__conf",
+      "importance": 0.0018185486272899445
+    },
+    {
+      "feature": "text_tfidf__kaggle",
+      "importance": 0.00180349667685492
+    },
+    {
+      "feature": "text_tfidf__inspect",
+      "importance": 0.0017984153423072596
+    },
+    {
+      "feature": "text_tfidf__submit",
+      "importance": 0.0017931328254910312
+    },
+    {
+      "feature": "text_tfidf__s3",
+      "importance": 0.0017909558524158468
+    },
+    {
+      "feature": "text_tfidf__memory",
+      "importance": 0.0017883401044676344
+    },
+    {
+      "feature": "text_tfidf__stats",
+      "importance": 0.0017736428534287233
+    },
+    {
+      "feature": "text_tfidf__web",
+      "importance": 0.001773203065672747
+    },
+    {
+      "feature": "text_tfidf__shopping",
+      "importance": 0.0017700456720251424
+    },
+    {
+      "feature": "text_tfidf__wireframe",
+      "importance": 0.0017622421773851185
+    },
+    {
+      "feature": "text_tfidf__friday",
+      "importance": 0.0017465868851575567
+    },
+    {
+      "feature": "text_tfidf__environment",
+      "importance": 0.001745662978925754
+    },
+    {
+      "feature": "text_tfidf__birth",
+      "importance": 0.0017255610388710691
+    },
+    {
+      "feature": "text_tfidf__csv",
+      "importance": 0.00172050317616258
+    },
+    {
+      "feature": "text_tfidf__avl",
+      "importance": 0.001708706820882655
+    },
+    {
+      "feature": "text_tfidf__bills",
+      "importance": 0.001689928998401089
+    },
+    {
+      "feature": "text_tfidf__chart",
+      "importance": 0.001688645327618615
+    },
+    {
+      "feature": "text_tfidf__analyze",
+      "importance": 0.0016870886569888765
+    },
+    {
+      "feature": "text_tfidf__lower",
+      "importance": 0.001671056334107237
+    },
+    {
+      "feature": "text_tfidf__indoor",
+      "importance": 0.0016700543184787905
+    },
+    {
+      "feature": "text_tfidf__dates",
+      "importance": 0.0016670465338372682
+    },
+    {
+      "feature": "text_tfidf__browse",
+      "importance": 0.0016570143790460524
+    },
+    {
+      "feature": "text_tfidf__jog",
+      "importance": 0.0016552984831304182
+    },
+    {
+      "feature": "text_tfidf__responsive",
+      "importance": 0.0016519075768306494
+    },
+    {
+      "feature": "text_tfidf__ingredients",
+      "importance": 0.0016515300423574997
+    },
+    {
+      "feature": "text_tfidf__change",
+      "importance": 0.0016458977161539162
+    },
+    {
+      "feature": "text_tfidf__filter",
+      "importance": 0.0016439607832560831
+    },
+    {
+      "feature": "text_tfidf__research",
+      "importance": 0.0016212288421440662
+    },
+    {
+      "feature": "text_tfidf__light",
+      "importance": 0.0016210174797602309
+    },
+    {
+      "feature": "text_tfidf__fi",
+      "importance": 0.0016098371098195712
+    },
+    {
+      "feature": "text_tfidf__schema",
+      "importance": 0.0015917618982740583
+    },
+    {
+      "feature": "text_tfidf__flask",
+      "importance": 0.0015861638151479446
+    },
+    {
+      "feature": "text_tfidf__pipeline",
+      "importance": 0.0015834172978899368
+    },
+    {
+      "feature": "text_tfidf__expired",
+      "importance": 0.0015775316942139182
+    },
+    {
+      "feature": "text_tfidf__speaking",
+      "importance": 0.001564687520863187
+    },
+    {
+      "feature": "text_tfidf__query",
+      "importance": 0.0015633236603394113
+    },
+    {
+      "feature": "text_tfidf__evening",
+      "importance": 0.0015492822221294155
+    },
+    {
+      "feature": "text_tfidf__paste",
+      "importance": 0.0015450232229139937
+    },
+    {
+      "feature": "text_tfidf__api",
+      "importance": 0.0015393633074621232
+    },
+    {
+      "feature": "text_tfidf__read",
+      "importance": 0.0015334210116772723
+    },
+    {
+      "feature": "text_tfidf__cause",
+      "importance": 0.001532539022821134
+    },
+    {
+      "feature": "text_tfidf__certificate",
+      "importance": 0.0015243446486949916
+    },
+    {
+      "feature": "text_tfidf__shortest",
+      "importance": 0.0015210469098656488
+    },
+    {
+      "feature": "text_tfidf__room",
+      "importance": 0.00151812403269673
+    },
+    {
+      "feature": "text_tfidf__render",
+      "importance": 0.0015144815611991367
+    },
+    {
+      "feature": "text_tfidf__order",
+      "importance": 0.0015104152288902928
+    },
+    {
+      "feature": "text_tfidf__document",
+      "importance": 0.0015067713495404867
+    },
+    {
+      "feature": "text_tfidf__speed",
+      "importance": 0.0015010903433734834
+    },
+    {
+      "feature": "text_tfidf__quiz",
+      "importance": 0.0014962004602061005
+    },
+    {
+      "feature": "text_tfidf__books",
+      "importance": 0.0014937870342479145
+    },
+    {
+      "feature": "text_tfidf__script",
+      "importance": 0.001489959971513616
+    },
+    {
+      "feature": "text_tfidf__discrete",
+      "importance": 0.0014727818131413252
+    },
+    {
+      "feature": "text_tfidf__midterm",
+      "importance": 0.0014654835530750969
+    },
+    {
+      "feature": "text_tfidf__friends",
+      "importance": 0.0014595041125506337
+    },
+    {
+      "feature": "text_tfidf__holiday",
+      "importance": 0.0014560537049327664
+    },
+    {
+      "feature": "text_tfidf__token",
+      "importance": 0.0014495315868630592
+    },
+    {
+      "feature": "text_tfidf__implement",
+      "importance": 0.001446404849710846
+    },
+    {
+      "feature": "text_tfidf__cleanup",
+      "importance": 0.0014458245432095499
+    },
+    {
+      "feature": "text_tfidf__serverless",
+      "importance": 0.0014109361379587074
+    },
+    {
+      "feature": "text_tfidf__check",
+      "importance": 0.001410449907793054
+    },
+    {
+      "feature": "text_tfidf__cards",
+      "importance": 0.0013944719622273976
+    },
+    {
+      "feature": "text_tfidf__upcoming",
+      "importance": 0.0013890128373493685
+    },
+    {
+      "feature": "text_tfidf__refactor",
+      "importance": 0.0013755047078087169
+    },
+    {
+      "feature": "text_tfidf__upgrade",
+      "importance": 0.0013737660535767607
+    },
+    {
+      "feature": "text_tfidf__statistics",
+      "importance": 0.0013480878864014715
+    },
+    {
+      "feature": "text_tfidf__psa",
+      "importance": 0.0013397784687344063
+    },
+    {
+      "feature": "text_tfidf__machine",
+      "importance": 0.0013320386051300878
+    },
+    {
+      "feature": "text_tfidf__sign",
+      "importance": 0.001326971075473394
+    },
+    {
+      "feature": "text_tfidf__datasets",
+      "importance": 0.0013242922953274438
+    },
+    {
+      "feature": "text_tfidf__switches",
+      "importance": 0.0013225050274173003
+    },
+    {
+      "feature": "text_tfidf__page",
+      "importance": 0.00131487703427663
+    },
+    {
+      "feature": "text_tfidf__organize",
+      "importance": 0.001311535331483804
+    },
+    {
+      "feature": "text_tfidf__gunicorn",
+      "importance": 0.0013077506609278397
+    },
+    {
+      "feature": "text_tfidf__codebase",
+      "importance": 0.0013059915637520859
+    },
+    {
+      "feature": "text_tfidf__warranties",
+      "importance": 0.0013052269918782486
+    },
+    {
+      "feature": "text_tfidf__cardio",
+      "importance": 0.001295959988481228
+    },
+    {
+      "feature": "text_tfidf__cosmetic",
+      "importance": 0.0012954765246877729
+    },
+    {
+      "feature": "text_tfidf__add",
+      "importance": 0.001293139728620934
+    },
+    {
+      "feature": "text_tfidf__tweak",
+      "importance": 0.0012931107484842113
+    },
+    {
+      "feature": "text_tfidf__day",
+      "importance": 0.0012908640595680307
+    },
+    {
+      "feature": "text_tfidf__root",
+      "importance": 0.0012864308829657332
+    },
+    {
+      "feature": "text_tfidf__ideas",
+      "importance": 0.0012861837024893622
+    },
+    {
+      "feature": "text_tfidf__simplify",
+      "importance": 0.0012831235571213076
+    },
+    {
+      "feature": "text_tfidf__keycaps",
+      "importance": 0.0012801821232991185
+    },
+    {
+      "feature": "text_tfidf__weekend",
+      "importance": 0.0012572735174240304
+    },
+    {
+      "feature": "text_tfidf__tls",
+      "importance": 0.0012449882133660048
+    },
+    {
+      "feature": "text_tfidf__logs",
+      "importance": 0.0012438660950288857
+    },
+    {
+      "feature": "text_tfidf__ml",
+      "importance": 0.001243625906031315
+    },
+    {
+      "feature": "text_tfidf__lunches",
+      "importance": 0.0012365849207408358
+    },
+    {
+      "feature": "text_tfidf__extension",
+      "importance": 0.0012241189660655114
+    },
+    {
+      "feature": "text_tfidf__car",
+      "importance": 0.0012077870786282574
+    },
+    {
+      "feature": "text_tfidf__mobile",
+      "importance": 0.0012068205848510172
+    },
+    {
+      "feature": "text_tfidf__analysis",
+      "importance": 0.0012038312158410011
+    },
+    {
+      "feature": "text_tfidf__presentation",
+      "importance": 0.0012032678211904443
+    },
+    {
+      "feature": "text_tfidf__map",
+      "importance": 0.0012000781043861055
+    },
+    {
+      "feature": "text_tfidf__panel",
+      "importance": 0.001199503677011021
+    },
+    {
+      "feature": "text_tfidf__button",
+      "importance": 0.0011955124638859027
+    },
+    {
+      "feature": "text_tfidf__new",
+      "importance": 0.0011790874103687525
+    },
+    {
+      "feature": "text_tfidf__evaluation",
+      "importance": 0.001173390777227998
+    },
+    {
+      "feature": "text_tfidf__thesis",
+      "importance": 0.001172195579635589
+    },
+    {
+      "feature": "text_tfidf__oil",
+      "importance": 0.0011700413705957825
+    },
+    {
+      "feature": "text_tfidf__ieee",
+      "importance": 0.0011695295452719677
+    },
+    {
+      "feature": "text_tfidf__auth",
+      "importance": 0.0011694776000750568
+    },
+    {
+      "feature": "text_tfidf__dark",
+      "importance": 0.0011651595019487601
+    },
+    {
+      "feature": "text_tfidf__joins",
+      "importance": 0.0011573586255777487
+    },
+    {
+      "feature": "text_tfidf__tasks",
+      "importance": 0.0011546046005939683
+    },
+    {
+      "feature": "text_tfidf__basics",
+      "importance": 0.0011540766797994177
+    },
+    {
+      "feature": "text_tfidf__security",
+      "importance": 0.0011356697062796664
+    },
+    {
+      "feature": "text_tfidf__spotify",
+      "importance": 0.00112083779217135
+    },
+    {
+      "feature": "text_tfidf__flow",
+      "importance": 0.0011204609223204056
+    },
+    {
+      "feature": "text_tfidf__pack",
+      "importance": 0.0011147905697725493
+    },
+    {
+      "feature": "text_tfidf__checkup",
+      "importance": 0.0011007341819424777
+    },
+    {
+      "feature": "text_tfidf__tree",
+      "importance": 0.0010965376790353718
+    },
+    {
+      "feature": "text_tfidf__variables",
+      "importance": 0.0010874586906919048
+    },
+    {
+      "feature": "text_tfidf__network",
+      "importance": 0.0010860636457174734
+    },
+    {
+      "feature": "text_tfidf__synthwave",
+      "importance": 0.0010860449706473934
+    },
+    {
+      "feature": "text_tfidf__cloud",
+      "importance": 0.0010770798570513577
+    },
+    {
+      "feature": "text_tfidf__watch",
+      "importance": 0.0010715107982342787
+    },
+    {
+      "feature": "text_tfidf__14",
+      "importance": 0.0010678808836201178
+    },
+    {
+      "feature": "text_tfidf__sprint",
+      "importance": 0.0010604491224355005
+    },
+    {
+      "feature": "text_tfidf__receipts",
+      "importance": 0.0010553975308215508
+    },
+    {
+      "feature": "text_tfidf__ai",
+      "importance": 0.0010490941206039443
+    },
+    {
+      "feature": "text_tfidf__qa",
+      "importance": 0.0010237860999854139
+    },
+    {
+      "feature": "text_tfidf__configure",
+      "importance": 0.001022493350806125
+    },
+    {
+      "feature": "text_tfidf__recommendations",
+      "importance": 0.0010194522176601001
+    },
+    {
+      "feature": "text_tfidf__smooth",
+      "importance": 0.0010079566800322442
+    },
+    {
+      "feature": "text_tfidf__assign",
+      "importance": 0.0010077513375058896
+    },
+    {
+      "feature": "text_tfidf__up",
+      "importance": 0.0010029887784929557
+    },
+    {
+      "feature": "text_tfidf__changelog",
+      "importance": 0.0009967638496614563
+    },
+    {
+      "feature": "text_tfidf__sir",
+      "importance": 0.0009959506120833725
+    },
+    {
+      "feature": "text_tfidf__jupyter",
+      "importance": 0.0009953755879687357
+    },
+    {
+      "feature": "text_tfidf__finished",
+      "importance": 0.000991711288706469
+    },
+    {
+      "feature": "text_tfidf__optimize",
+      "importance": 0.0009875511711729076
+    },
+    {
+      "feature": "text_tfidf__browser",
+      "importance": 0.0009846240044630288
+    },
+    {
+      "feature": "text_tfidf__maintenance",
+      "importance": 0.000981591026632911
+    },
+    {
+      "feature": "text_tfidf__semester",
+      "importance": 0.0009624754651678793
+    },
+    {
+      "feature": "text_tfidf__activity",
+      "importance": 0.0009598560451079818
+    },
+    {
+      "feature": "text_tfidf__tracks",
+      "importance": 0.000957150028533151
+    },
+    {
+      "feature": "text_tfidf__state",
+      "importance": 0.0009526350534417856
+    },
+    {
+      "feature": "text_tfidf__logged",
+      "importance": 0.0009507901050225112
+    },
+    {
+      "feature": "text_tfidf__computing",
+      "importance": 0.0009485152662231487
+    },
+    {
+      "feature": "text_tfidf__data",
+      "importance": 0.0009392205452870572
+    },
+    {
+      "feature": "text_tfidf__operating",
+      "importance": 0.000929599190527359
+    },
+    {
+      "feature": "text_tfidf__bug",
+      "importance": 0.0009249738434380268
+    },
+    {
+      "feature": "text_tfidf__tech",
+      "importance": 0.0009168298248568646
+    },
+    {
+      "feature": "text_tfidf__postgres",
+      "importance": 0.0009143995455301343
+    },
+    {
+      "feature": "text_tfidf__mutexes",
+      "importance": 0.0009128609044608174
+    },
+    {
+      "feature": "text_tfidf__combinatorics",
+      "importance": 0.0009043687416568775
+    },
+    {
+      "feature": "text_tfidf__due",
+      "importance": 0.0008922986632692349
+    },
+    {
+      "feature": "text_tfidf__planning",
+      "importance": 0.0008913462372409772
+    },
+    {
+      "feature": "text_tfidf__meal",
+      "importance": 0.0008667833521233923
+    },
+    {
+      "feature": "text_tfidf__try",
+      "importance": 0.000864749031776573
+    },
+    {
+      "feature": "text_tfidf__buy",
+      "importance": 0.0008644126651882487
+    },
+    {
+      "feature": "text_tfidf__notion",
+      "importance": 0.0008396626667903066
+    },
+    {
+      "feature": "text_tfidf__secrets",
+      "importance": 0.0008242084177992137
+    },
+    {
+      "feature": "text_tfidf__outline",
+      "importance": 0.0008197839875447594
+    },
+    {
+      "feature": "text_tfidf__replace",
+      "importance": 0.0008124282012676162
+    },
+    {
+      "feature": "text_tfidf__threads",
+      "importance": 0.0008043769468578159
+    },
+    {
+      "feature": "text_tfidf__worker",
+      "importance": 0.0008038613155319113
+    },
+    {
+      "feature": "text_tfidf__update",
+      "importance": 0.0008032801299837722
+    },
+    {
+      "feature": "text_tfidf__mode",
+      "importance": 0.0007845032611744995
+    },
+    {
+      "feature": "text_tfidf__v2",
+      "importance": 0.0007797335881261302
+    },
+    {
+      "feature": "text_tfidf__handshake",
+      "importance": 0.0007783730962352231
+    },
+    {
+      "feature": "text_tfidf__playlist",
+      "importance": 0.0007755357922568944
+    },
+    {
+      "feature": "text_tfidf__vs",
+      "importance": 0.0007744296329835722
+    },
+    {
+      "feature": "text_tfidf__with",
+      "importance": 0.0007697875476963511
+    },
+    {
+      "feature": "text_tfidf__remove",
+      "importance": 0.0007438874457438165
+    },
+    {
+      "feature": "text_tfidf__paper",
+      "importance": 0.0007367579039227939
+    },
+    {
+      "feature": "text_tfidf__dion",
+      "importance": 0.0007341427456794232
+    },
+    {
+      "feature": "text_tfidf__divide",
+      "importance": 0.0007229664686672086
+    },
+    {
+      "feature": "text_tfidf__keyboard",
+      "importance": 0.0007200621131759656
+    },
+    {
+      "feature": "text_tfidf__deploy",
+      "importance": 0.0006995911898247891
+    },
+    {
+      "feature": "text_tfidf__ethics",
+      "importance": 0.0006865621666472893
+    },
+    {
+      "feature": "text_tfidf__thermal",
+      "importance": 0.0006783481642070469
+    },
+    {
+      "feature": "text_tfidf__drawer",
+      "importance": 0.0006726003124056632
+    },
+    {
+      "feature": "text_tfidf__movie",
+      "importance": 0.0006667734474540281
+    },
+    {
+      "feature": "text_tfidf__wipe",
+      "importance": 0.0006542395512983748
+    },
+    {
+      "feature": "text_tfidf__release",
+      "importance": 0.0006402408780236733
+    },
+    {
+      "feature": "text_tfidf__tag",
+      "importance": 0.0006174127280018696
+    },
+    {
+      "feature": "text_tfidf__code",
+      "importance": 0.0006173201059019838
+    },
+    {
+      "feature": "text_tfidf__notebook",
+      "importance": 0.0005995600115334831
+    },
+    {
+      "feature": "text_tfidf__log",
+      "importance": 0.0005731779394146911
+    },
+    {
+      "feature": "text_tfidf__getting",
+      "importance": 0.0005723255095076617
+    },
+    {
+      "feature": "text_tfidf__session",
+      "importance": 0.000557825065901829
+    },
+    {
+      "feature": "text_tfidf__backpack",
+      "importance": 0.0005512008715542953
+    },
+    {
+      "feature": "text_tfidf__meeting",
+      "importance": 0.000550994203284177
+    },
+    {
+      "feature": "text_tfidf__material",
+      "importance": 0.0005456768639749003
+    },
+    {
+      "feature": "text_tfidf__debug",
+      "importance": 0.0005455239411816452
+    },
+    {
+      "feature": "text_tfidf__lo",
+      "importance": 0.0005333513583029881
+    },
+    {
+      "feature": "text_tfidf__theme",
+      "importance": 0.0004950967359015704
+    },
+    {
+      "feature": "text_tfidf__dashboard",
+      "importance": 0.0004948468103736428
+    },
+    {
+      "feature": "text_tfidf__customize",
+      "importance": 0.0004812054405782688
+    },
+    {
+      "feature": "text_tfidf__exercise",
+      "importance": 0.0004810105478482481
+    },
+    {
+      "feature": "text_tfidf__compiler",
+      "importance": 0.0004690302070164771
+    },
+    {
+      "feature": "text_tfidf__key",
+      "importance": 0.0004638507520930889
+    },
+    {
+      "feature": "text_tfidf__of",
+      "importance": 0.00046145171401007517
+    },
+    {
+      "feature": "text_tfidf__updates",
+      "importance": 0.0004609085404178996
+    },
+    {
+      "feature": "text_tfidf__fix",
+      "importance": 0.00045758872144046453
+    },
+    {
+      "feature": "text_tfidf__internet",
+      "importance": 0.0004547112015327548
+    },
+    {
+      "feature": "text_tfidf__10",
+      "importance": 0.00044803722506720595
+    },
+    {
+      "feature": "text_tfidf__deadlock",
+      "importance": 0.0004282344711520656
+    },
+    {
+      "feature": "text_tfidf__hover",
+      "importance": 0.0004087070988870609
+    },
+    {
+      "feature": "text_tfidf__comprehensive",
+      "importance": 0.0004008509492931503
+    },
+    {
+      "feature": "text_tfidf__indexing",
+      "importance": 0.0003813631945557535
+    },
+    {
+      "feature": "text_tfidf__prevention",
+      "importance": 0.0003581404789980143
+    },
+    {
+      "feature": "text_tfidf__cable",
+      "importance": 0.0002586145269323804
+    },
+    {
+      "feature": "text_tfidf__icons",
+      "importance": 0.00025823451910408424
+    },
+    {
+      "feature": "text_tfidf__spare",
+      "importance": 0.00024091981386600007
+    },
+    {
+      "feature": "text_tfidf__navigation",
+      "importance": 0.00016204006473198877
+    },
+    {
+      "feature": "text_tfidf__transition",
+      "importance": 0.0001564760919872281
+    },
+    {
+      "feature": "text_tfidf__grocery",
+      "importance": 0.00014641542126922255
+    },
+    {
+      "feature": "text_tfidf__icon",
+      "importance": 0.0
+    }
+  ],
+  "cv_scores": [
+    1.0,
+    0.9,
+    0.8,
+    1.0,
+    0.7777777777777778
+  ]
+}
