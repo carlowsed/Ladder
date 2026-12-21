@@ -50,11 +50,19 @@ test("Ladder creates and updates Supabase-compatible task rows", () => {
     category: "Study",
     priority: "Medium",
     completed: false,
+    status: "Pending",
     start_time: "10:00",
     end_time: "11:30",
     estimated_hours: 1.5
   });
-  assert.deepEqual(toSupabaseTask({ status: "Completed" }), { completed: true });
+  assert.deepEqual(toSupabaseTask({ status: "Completed" }), {
+    completed: true,
+    status: "Completed"
+  });
+  assert.deepEqual(toSupabaseTask({ status: "Pending" }), {
+    completed: false,
+    status: "Pending"
+  });
 });
 
 test("Supabase categories expose defaults and categories already in use", () => {
@@ -92,8 +100,21 @@ test("Supabase rows accept notebook column aliases without losing task values", 
   }), {
     deadline: "2026-12-31",
     completed: false,
+    status: "Pending",
     estimated_hours: 1.5
   });
+});
+
+test("completion stays consistent when Supabase status and completed disagree", () => {
+  const base = {
+    id: "task-1",
+    title: "Plan",
+    priority: "Medium",
+    deadline: "2026-12-30"
+  };
+  assert.equal(fromSupabaseTask({ ...base, status: "pending", completed: true }).status, "Completed");
+  assert.equal(fromSupabaseTask({ ...base, status: "Completed", completed: false }).status, "Completed");
+  assert.equal(fromSupabaseTask({ ...base, status: "pending", completed: false }).status, "Pending");
 });
 
 test("seed repair is limited to the exact notebook task set and known corrupted shapes", () => {

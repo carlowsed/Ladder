@@ -15,7 +15,9 @@ function isoDate(value) {
 
 export function fromSupabaseTask(row) {
   const timeValue = value => value ? String(value).slice(0, 5) : "";
-  const completed = row.status ?? row.completed ?? row.is_completed;
+  const completed = asBoolean(row.completed)
+    || asBoolean(row.status)
+    || asBoolean(row.is_completed);
   const hours = row.estimated_hours ?? row.estimatedHours ?? row.hours;
   const minutes = row.estimated_minutes ?? row.duration_minutes ?? row.minutes;
   const parsedHours = hours === undefined || hours === null ? null : Number(hours);
@@ -47,9 +49,16 @@ export function toSupabaseTask(task, userId, { insert = false } = {}) {
   if ("due_date" in task) row.deadline = isoDate(task.due_date) || task.due_date;
   if ("priority" in task) row.priority = task.priority;
   if ("category" in task) row.category = task.category || "Other";
-  if ("status" in task) row.completed = asBoolean(task.status);
-  if ("is_completed" in task) row.completed = asBoolean(task.is_completed);
-  if ("completed" in task) row.completed = asBoolean(task.completed);
+  if ("status" in task || "is_completed" in task || "completed" in task) {
+    const completedValue = "completed" in task
+      ? task.completed
+      : "is_completed" in task
+        ? task.is_completed
+        : task.status;
+    const completed = asBoolean(completedValue);
+    row.completed = completed;
+    row.status = completed ? "Completed" : "Pending";
+  }
   if ("startTime" in task) row.start_time = task.startTime || null;
   if ("endTime" in task) row.end_time = task.endTime || null;
   if ("estimatedHours" in task) row.estimated_hours = Math.max(0, Number(task.estimatedHours) || 0);

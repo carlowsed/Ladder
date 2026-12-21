@@ -13,6 +13,7 @@ create table if not exists public.tasks (
   estimated_hours numeric(8, 2) not null default 0
     check (estimated_hours >= 0),
   completed boolean not null default false,
+  status text not null default 'Pending',
   created_at timestamptz not null default now(),
   -- Retained for Ladder's calendar planner.
   start_time time,

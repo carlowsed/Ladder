@@ -286,10 +286,11 @@ def dataset_task_records(dataset=None):
     records = []
     for source in _to_records(frame):
         row = dict(source)
-        status_value = row.get("status")
-        if _is_missing(status_value):
-            status_value = row.get("is_completed", row.get("completed", False))
-        completed = _as_completed(status_value)
+        completed = (
+            _as_completed(row.get("completed"))
+            or _as_completed(row.get("is_completed"))
+            or _as_completed(row.get("status"))
+        )
         deadline = _dataset_date(row)
         if not deadline:
             raise ValueError(f"Task {row.get('title')!r} has no valid ISO deadline.")
@@ -662,11 +663,12 @@ def normalize_tasks(tasks):
             or item.get("category")
             or "Other"
         ).strip() or "Other"
-        status = item.get("status")
-        if _is_missing(status) or not str(status).strip():
-            status = "completed" if _as_completed(item.get("completed")) else "pending"
-        else:
-            status = "completed" if _as_completed(status) else "pending"
+        completed = (
+            _as_completed(item.get("completed"))
+            or _as_completed(item.get("is_completed"))
+            or _as_completed(item.get("status"))
+        )
+        status = "completed" if completed else "pending"
         priority = item.get("priority")
         if _is_missing(priority) or not str(priority).strip():
             priority = "Medium"
