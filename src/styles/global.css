@@ -2196,7 +2196,8 @@ textarea {
   margin-top: 4px;
 }
 
-.auth-google-button {
+.auth-google-button,
+.auth-facebook-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2214,17 +2215,24 @@ textarea {
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-.auth-google-button:hover:not(:disabled) {
+.auth-facebook-button {
+  margin-top: 8px;
+}
+
+.auth-google-button:hover:not(:disabled),
+.auth-facebook-button:hover:not(:disabled) {
   border-color: var(--rule);
   background: var(--muted);
 }
 
-.auth-google-button:disabled {
+.auth-google-button:disabled,
+.auth-facebook-button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-.google-g-icon {
+.google-g-icon,
+.facebook-f-icon {
   display: block;
   width: 18px;
   height: 18px;
@@ -2328,7 +2336,8 @@ textarea {
 }
 
 .auth-submit:disabled,
-.auth-google-button:disabled {
+.auth-google-button:disabled,
+.auth-facebook-button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }

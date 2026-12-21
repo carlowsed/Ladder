@@ -94,20 +94,28 @@ export default function AuthLayout({ onAuthenticated, message, onCancel }) {
     }
   }
 
-  async function signInWithGoogle() {
+  async function signInWithOAuth(provider, providerName) {
     if (!supabase) return;
     setError("");
     setSubmitting(true);
     try {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
+        provider,
         options: { redirectTo: window.location.origin }
       });
       if (oauthError) throw oauthError;
     } catch (oauthError) {
-      setError(oauthError.message || "Google sign-in could not be started.");
+      setError(oauthError.message || `${providerName} sign-in could not be started.`);
       setSubmitting(false);
     }
+  }
+
+  async function signInWithGoogle() {
+    await signInWithOAuth("google", "Google");
+  }
+
+  async function signInWithFacebook() {
+    await signInWithOAuth("facebook", "Facebook");
   }
 
   return (
@@ -150,6 +158,12 @@ export default function AuthLayout({ onAuthenticated, message, onCancel }) {
             <path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.9-5.9C34.1 5.8 29.5 4 24 4A20 20 0 0 0 5.8 15.2l6.8 5.2C14.2 15.6 18.7 12 24 12Z" />
           </svg>
           Continue with Google
+        </button>
+        <button className="auth-facebook-button" type="button" disabled={submitting || !isSupabaseConfigured} onClick={signInWithFacebook}>
+          <svg className="facebook-f-icon" viewBox="0 0 24 24" role="img" aria-label="Facebook">
+            <path fill="#1877F2" d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047v-2.66c0-3.026 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971H15.83c-1.491 0-1.956.93-1.956 1.886v2.264h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073Z" />
+          </svg>
+          Continue with Facebook
         </button>
         <div className="auth-email-divider"><span>or continue with email</span></div>
         <form className="auth-form" onSubmit={submit}>
