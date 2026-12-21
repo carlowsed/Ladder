@@ -39,7 +39,7 @@ import {
   saveGuestTaskLists,
   saveGuestTasks
 } from "@/utils/guestTaskStore.js";
-import { isSupabaseConfigured, supabase, toAppUser } from "@/config/supabaseClient.js";
+import { isPasswordRecoveryRedirect, isSupabaseConfigured, supabase, toAppUser } from "@/config/supabaseClient.js";
 import { notebookSeedTasks } from "@/utils/notebookDataset.js";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout.js";
 
@@ -92,6 +92,7 @@ function MainLayout() {
   const [tasksLoading, setTasksLoading] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryRedirect);
   const [mergeLoading, setMergeLoading] = useState(false);
   const [activePage, setActivePage] = useState(() => loadSettings().landingView || "Dashboard");
   const [search, setSearch] = useState("");
@@ -120,6 +121,7 @@ function MainLayout() {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const searchInputRef = useRef(null);
   const profileMenuRef = useRef(null);
+  const passwordRecoveryRef = useRef(isPasswordRecoveryRedirect);
 
   const displayName = formatDisplayName(user);
   const currentWorkspaceTitle = user ? getWorkspaceTitle(displayName) : "Ladder Workspace";
@@ -156,15 +158,28 @@ function MainLayout() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      if (event === "PASSWORD_RECOVERY") {
+        passwordRecoveryRef.current = true;
+        setPasswordRecovery(true);
+        setAuthMessage("");
+        setAuthOpen(true);
+        setAuthLoading(false);
+        if (session?.user) setUser(toAppUser(session.user));
+        return;
+      }
       if (session?.user) {
         setUser(toAppUser(session.user));
-        setAuthOpen(false);
+        if (!passwordRecoveryRef.current) {
+          setAuthOpen(false);
+        }
         setAuthLoading(false);
         return;
       }
       if (event === "INITIAL_SESSION") {
         Promise.resolve().then(loadFlaskSession);
       } else if (event === "SIGNED_OUT") {
+        passwordRecoveryRef.current = false;
+        setPasswordRecovery(false);
         setUser(null);
         setAuthOpen(true);
         setAuthLoading(false);
@@ -654,6 +669,8 @@ function MainLayout() {
   }
 
   function clearSensitiveClientState() {
+    passwordRecoveryRef.current = false;
+    setPasswordRecovery(false);
     setTasks([]);
     setTaskLists([]);
     setMlAnalytics(null);
@@ -734,6 +751,8 @@ function MainLayout() {
       ]);
       const freshTasks = await repairSeededTaskRows(fetchedTasks, notebookSeedTasks);
       const signedInUser = freshUser || authenticatedUser;
+      passwordRecoveryRef.current = false;
+      setPasswordRecovery(false);
       setAuthOpen(false);
       setSelectedListId("all");
       if (!user && tasks.length > 0) {
@@ -1389,7 +1408,12 @@ function MainLayout() {
         {authOpen && (
           <AuthLayout
             message={authMessage}
-            onCancel={() => setAuthOpen(false)}
+            recovery={passwordRecovery}
+            onCancel={() => {
+              passwordRecoveryRef.current = false;
+              setPasswordRecovery(false);
+              setAuthOpen(false);
+            }}
             onAuthenticated={handleAuthenticated}
           />
         )}

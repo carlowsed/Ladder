@@ -2257,6 +2257,21 @@ textarea {
   background: var(--border);
 }
 
+.auth-forgot-link {
+  align-self: flex-end;
+  margin-top: -6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--chart-2);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.auth-forgot-link:hover {
+  text-decoration: underline;
+}
+
 .auth-error {
   padding: 9px 11px;
   border-radius: var(--radius-md);

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { isPasswordRecoveryLocation } from "../utils/authRedirect.js";
 
 const environment = import.meta.env || {};
 export const supabaseUrl = environment.VITE_SUPABASE_URL || "";
@@ -6,6 +7,8 @@ export const supabaseKey = environment.VITE_SUPABASE_ANON_KEY
   || environment.VITE_SUPABASE_PUBLISHABLE_KEY
   || "";
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
+export const isPasswordRecoveryRedirect = typeof window !== "undefined"
+  && isPasswordRecoveryLocation(window.location);
 
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseKey, {
